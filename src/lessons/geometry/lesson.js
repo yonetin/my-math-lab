@@ -1,8 +1,8 @@
-import { triangles,area,points } from './model.js';
+import { triangles,area,answer,points } from './model.js';
 import { showPractice,numberAnswer } from '../../app/practice.js';
 
 const ns='http://www.w3.org/2000/svg';
-function figure(p,{copy=false,outline=false,height=true,animate=false}={}){
+function figure(p,{copy=false,outline=false,height=true,animate=false,mask=false}={}){
   const {a,b,c,d}=points(p);
   const min=Math.min(0,p.offset), max=Math.max(p.base,p.offset,p.base+p.offset);
   const rightPad=24;
@@ -11,7 +11,9 @@ function figure(p,{copy=false,outline=false,height=true,animate=false}={}){
   const pair=pt=>x(pt[0])+','+y(pt[1]);
   const svg=document.createElementNS(ns,'svg');
   svg.setAttribute('viewBox','0 0 360 190');svg.setAttribute('class','shape');
-  svg.setAttribute('role','img');svg.setAttribute('aria-label','底辺 '+p.base+'センチ、高さ '+p.height+'センチの'+(copy?'三角形2枚':'三角形'));
+  const bLabel=mask&&p.type==='base'?'？ cm':mask&&p.parts?p.parts.join(' cm と ')+' cm':p.base+' cm';
+  const hLabel=mask&&p.type==='height'?'？ cm':p.height+' cm';
+  svg.setAttribute('role','img');svg.setAttribute('aria-label','底辺 '+bLabel+'、高さ '+hLabel+' の'+(copy?'三角形2枚':'三角形'));
   function make(tag,a,text){
     const n=document.createElementNS(ns,tag);
     for(const [k,v] of Object.entries(a))n.setAttribute(k,String(v));
@@ -35,18 +37,36 @@ function figure(p,{copy=false,outline=false,height=true,animate=false}={}){
     if(p.offset<0||p.offset>p.base)make('line',{x1:px,y1:by,x2:x(p.offset<0?0:p.base),y2:by,stroke:'#586d64','stroke-width':2,'stroke-dasharray':'5 4'});
     make('line',{x1:px,y1:py,x2:px,y2:by,stroke:'#9b4027','stroke-width':2.5,'stroke-dasharray':'5 4'});
     make('path',{d:'M'+px+' '+(by-9)+'h'+(dir*9)+'v9',fill:'none',stroke:'#9b4027','stroke-width':2});
-    make('text',{x:px+dir*8,y:(py+by)/2,'text-anchor':dir>0?'start':'end',fill:'#91311b','font-size':14},p.height+' cm');
+    make('text',{x:px+dir*8,y:(py+by)/2,'text-anchor':dir>0?'start':'end',fill:'#91311b','font-size':14},hLabel);
   }
-  make('text',{x:(x(0)+x(p.base))/2,y:173,'text-anchor':'middle',fill:'#183c36','font-size':15},p.base+' cm');
+  const baseLabel=(left,right,s)=>make('text',{x:(x(left)+x(right))/2,y:173,'text-anchor':'middle',fill:'#183c36','font-size':15},s);
+  if(mask&&p.parts){
+    const cut=p.parts[0];
+    make('path',{d:'M '+x(cut)+' 142 V 155 M '+x(0)+' 152 H '+x(p.base),stroke:'#27584b','stroke-width':1.3,fill:'none'});
+    baseLabel(0,cut,p.parts[0]+' cm');baseLabel(cut,p.base,p.parts[1]+' cm');
+  }else baseLabel(0,p.base,bLabel);
   return svg;
 }
 function problem(host,p,ui,hooks){
   const {element:e,action}=ui;
-  host.append(e('h2','','三角形の面積は？'));
-  const diagram=e('div','shape-wrap');diagram.append(figure(p));host.append(diagram);
-  const hint=e('p','feedback');hint.setAttribute('role','status');
-  host.append(action('ヒントを見る',()=>{diagram.replaceChildren(figure(p,{copy:true}));hint.textContent='同じ三角形2枚で平行四辺形。底辺 × 高さ の半分だよ。';},'btn quiet'),hint);
-  numberAnswer(host,ui,'答え（cm²）',area(p),'底辺 × 高さで2枚分。1枚分を出せているかな？',hooks);
+  const missing=p.type==='height'?'高さ':p.type==='base'?'底辺':'面積';
+  const unknown=missing!=='面積';
+  host.append(e('h2','','三角形の'+missing+'は？'));
+  if(unknown)host.append(e('p','explain','三角形の面積は '+area(p)+' cm²。点線と底辺を見てみよう。'));
+  const diagram=e('div','shape-wrap');diagram.append(figure(p,{mask:true}));host.append(diagram);
+  const note=e('p','feedback');note.setAttribute('role','status');
+  const tips={
+    'height':'三角形2枚分の面積にして、分かっている底辺の長さで割ってみよう。',
+    'base':'三角形2枚分の面積にして、分かっている高さで割ってみよう。',
+    'split-base':'底辺は3 cmと7 cmを合わせた長さ。高さは赤い点線だよ。',
+    'area':'同じ三角形2枚で平行四辺形。底辺 × 高さ の半分だよ。'
+  };
+  host.append(action('ヒントを見る',()=>{diagram.replaceChildren(figure(p,{copy:true,mask:true}));note.textContent=tips[p.type];},'btn quiet'),note);
+  numberAnswer(host,ui,unknown?'答え（cm）':'答え（cm²）',answer(p),unknown?'同じ三角形を2枚にした面積と、分かっている長さを使ってみよう。':'底辺とそれに直角な高さを探して、1枚分の面積を出そう。',{wrong:hooks.wrong,done(){
+    host.append(e('p','formula',unknown?area(p)+' × 2 ÷ '+(p.type==='height'?p.base:p.height)+' = '+answer(p)+' cm':
+      (p.parts?'(3 + 7)':String(p.base))+' × '+p.height+' ÷ 2 = '+answer(p)+' cm²'));
+    hooks.done();
+  }});
 }
 export const geometry={id:'geometry',title:'図形を動かす・三角形の面積',icon:'△',description:'切って、合わせて、「÷2」の理由を見つけよう。',goal:'図形を動かしても面積が変わらないことを使おう。',problems:triangles,
   mount(root,mode,ui){

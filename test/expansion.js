@@ -15,7 +15,7 @@ async function test(){
  try {
   localStorage.removeItem(key);
   const top=await frame('');let d=top.contentDocument;
-  assert(d.querySelectorAll('.lesson-card').length===4,'four cards');width(d,'home');top.remove();
+  assert(d.querySelectorAll('.lesson-card').length===5,'five cards');width(d,'home');top.remove();
   const quiz=await frame('order/practice');d=quiz.contentDocument;
   click(d,'7 + 3');
   assert(d.querySelector('.feedback').textContent.includes('かけ算'),'wrong operation feedback');
@@ -49,8 +49,8 @@ async function test(){
   }
   assert(d.body.textContent.includes('5問クリア'),'tsurukame five');tg.remove();
   const areas=await frame('geometry/practice');d=areas.contentDocument;
-  for(const [i,n] of [12,12,18,15,21].entries()){
-    if(i===0){d.querySelector('input').value=24;click(d,'答えをたしかめる');assert(d.body.textContent.includes('1枚分を出せているかな'),'area feedback');}
+  for(const [i,n] of [12,20,33,6,12].entries()){
+    if(i===0){d.querySelector('input').value=24;click(d,'答えをたしかめる');assert(d.body.textContent.includes('1枚分の面積を出そう'),'area feedback');}
     d.querySelector('input').value=n;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
   }
   assert(d.body.textContent.includes('5問クリア'),'geometry five');areas.remove();
@@ -60,7 +60,19 @@ async function test(){
     d.querySelector('input').value=a;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
   }
   assert(d.body.textContent.includes('5問クリア'),'balance five');weights.remove();
-  const a=await frame('history');assert(a.contentDocument.querySelectorAll('.history-entry').length===4,'all four saved sessions');a.remove();
+  const intro=await frame('angles/learn');d=intro.contentDocument;
+  for(let i=0;i<3;i++)click(d,'角を1つならべる');
+  assert(d.querySelector('.formula').textContent.includes('180°'),'three angles make a straight line');
+  click(d,'五角形へ →');click(d,'対角線を1本引く');click(d,'対角線を1本引く');
+  assert(d.querySelector('.formula').textContent.includes('540°'),'pentagon partitions into three triangles');
+  width(d,'angle lesson');intro.remove();
+  const angle=await frame('angles/practice');d=angle.contentDocument;
+  for(const [i,v] of [60,70,73,81,108].entries()){
+    if(i===2){click(d,'ヒントを見る');assert(d.body.textContent.includes('右下の内角と125°'),'exterior angle hint');}
+    d.querySelector('input').value=v;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+  }
+  assert(d.body.textContent.includes('5問クリア'),'angle five');angle.remove();
+  const a=await frame('history');assert(a.contentDocument.querySelectorAll('.history-entry').length===5,'all five saved sessions');a.remove();
  } finally {
    if(backup===null)localStorage.removeItem(key);else localStorage.setItem(key,backup);
  }
