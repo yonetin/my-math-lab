@@ -1,0 +1,69 @@
+const report=document.querySelector('#report');
+let checks=0;
+function assert(ok,message){if(!ok)throw Error(message);checks++;}
+function frame(route,width=375){return new Promise(resolve=>{
+  const f=document.createElement('iframe'); f.width=width;f.height=720;f.title=route;
+  f.onload=()=>resolve(f); f.src='../index.html#'+route;document.body.append(f);
+});}
+function click(d,name){
+  const b=[...d.querySelectorAll('button')].find(b=>!b.hidden&&!b.disabled&&b.textContent===name);
+  if(!b)throw Error('ボタンがない: '+name);b.click();
+}
+function width(d,tag){assert(d.documentElement.scrollWidth<=d.documentElement.clientWidth,tag+' width');}
+async function test(){
+ const key='my-math-lab.practice.v1', backup=localStorage.getItem(key);
+ try {
+  localStorage.removeItem(key);
+  const top=await frame('');let d=top.contentDocument;
+  assert(d.querySelectorAll('.lesson-card').length===4,'four cards');width(d,'home');top.remove();
+  const quiz=await frame('order/practice');d=quiz.contentDocument;
+  click(d,'7 + 3');
+  assert(d.querySelector('.feedback').textContent.includes('かけ算'),'wrong operation feedback');
+  click(d,'3 × 4');click(d,'7 + 12');click(d,'次の問題へ →');
+  click(d,'24 ÷ 4');click(d,'6 × 2');click(d,'次の問題へ →');
+  click(d,'20 − 8');click(d,'12 + 3');click(d,'次の問題へ →');
+  click(d,'8 + 4');click(d,'12 ÷ 3');click(d,'次の問題へ →');
+  click(d,'3 × 4');click(d,'2 + 12');click(d,'18 − 14');
+  click(d,'結果を見る →');assert(d.body.textContent.includes('5問クリア'),'order finish');width(d,'order');quiz.remove();
+  const h=await frame('history');d=h.contentDocument;
+  assert(d.querySelector('.history-entry')?.textContent.includes('正解 4問'),'history survives a newly loaded page');width(d,'history');h.remove();
+  for(const w of [375,1000]){
+    const g=await frame('geometry/learn',w);d=g.contentDocument;
+    click(d,'傾いた三角形も見る');assert(d.querySelectorAll('.shape polygon').length===1,'single geometry piece');
+    click(d,'コピーを半回転して合わせる');assert(d.querySelectorAll('.shape polygon').length===2,'matched pair');
+    click(d,'ななめの辺');assert(d.querySelector('.feedback').textContent.includes('赤い点線'),'height feedback');
+    click(d,'底辺に直角な線');assert(d.querySelector('.formula').textContent.includes('16 cm²'),'geometry calculation');
+    width(d,'geometry');g.remove();
+    const a=await frame('balance/practice',w);d=a.contentDocument;
+    click(d,'左だけから 4こ取る');assert(d.querySelector('.feedback').textContent.includes('片方だけ'),'balance explains equality');
+    click(d,'両方から 4こ取る');click(d,'両方を 2つに分ける');
+    assert(d.querySelector('input')===d.activeElement,'numeric answer focus');
+    d.querySelector('input').value='5';click(d,'答えをたしかめる');
+    assert(d.querySelector('.formula').textContent.includes('2 × 5 + 4 = 14'),'inverse verifies original equation');
+    width(d,'balance');a.remove();
+  }
+  const tg=await frame('tsurukame/practice');d=tg.contentDocument;
+  for(const [i,[a,b]] of [[4,2],[4,6],[9,2],[2,5],[7,4]].entries()){
+    d.querySelector('input[name=cranes]').value=a;d.querySelector('input[name=turtles]').value=b;
+    click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+  }
+  assert(d.body.textContent.includes('5問クリア'),'tsurukame five');tg.remove();
+  const areas=await frame('geometry/practice');d=areas.contentDocument;
+  for(const [i,n] of [12,12,18,15,21].entries()){
+    if(i===0){d.querySelector('input').value=24;click(d,'答えをたしかめる');assert(d.body.textContent.includes('1枚分を出せているかな'),'area feedback');}
+    d.querySelector('input').value=n;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+  }
+  assert(d.body.textContent.includes('5問クリア'),'geometry five');areas.remove();
+  const weights=await frame('balance/practice');d=weights.contentDocument;
+  for(const [i,[b,l,a]] of [[2,4,5],[4,3,6],[3,8,7],[5,0,9],[4,6,8]].entries()){
+    if(l)click(d,'両方から '+l+'こ取る');click(d,'両方を '+b+'つに分ける');
+    d.querySelector('input').value=a;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+  }
+  assert(d.body.textContent.includes('5問クリア'),'balance five');weights.remove();
+  const a=await frame('history');assert(a.contentDocument.querySelectorAll('.history-entry').length===4,'all four saved sessions');a.remove();
+ } finally {
+   if(backup===null)localStorage.removeItem(key);else localStorage.setItem(key,backup);
+ }
+}
+test().then(()=>{report.textContent='検証完了：'+checks+'件成功';document.title='PASS '+checks+' - 算数ラボ拡張';},
+   error=>{report.textContent='検証失敗：'+error.message;document.title='FAIL - 算数ラボ拡張';});

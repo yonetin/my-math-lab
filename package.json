@@ -1,0 +1,9 @@
+{
+  "name": "my-math-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test test/model.test.js test/units.test.js"
+  }
+}
