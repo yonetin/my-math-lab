@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { lessons } from '../src/lessons/registry.js';
 import { examples,problems,solve,reduceAt,nextOp } from '../src/lessons/order/model.js';
 import { equations,answer } from '../src/lessons/balance/model.js';
+import { scaleGeometry } from '../src/lessons/balance/scale.js';
 import { problems as angleProblems,answer as angleAnswer,angleSum } from '../src/lessons/angles/model.js';
 import { triangles,area,answer as areaAnswer,points } from '../src/lessons/geometry/model.js';
 import { readHistory,saveHistory } from '../src/app/history.js';
@@ -44,4 +45,10 @@ test('angle sums, missing angles, exterior angle and regular pentagon',()=>{
   assert.deepEqual([3,4,5,6].map(angleSum),[180,360,540,720]);
   assert.deepEqual(angleProblems.map(angleAnswer),[60,70,73,81,108]);
   assert.throws(()=>angleSum(2),RangeError);
+});
+
+test('balance: the heavier pan moves down and equal pans stay level',()=>{
+  assert.deepEqual(scaleGeometry(14,14),{leftY:72,rightY:72,state:'level'});
+  assert.deepEqual(scaleGeometry(10,14),{leftY:46,rightY:98,state:'right-heavy'});
+  assert.deepEqual(scaleGeometry(14,10),{leftY:98,rightY:46,state:'left-heavy'});
 });
