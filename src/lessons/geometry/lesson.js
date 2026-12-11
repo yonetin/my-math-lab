@@ -58,13 +58,13 @@ function problem(host,p,ui,hooks){
   const tips={
     'height':'三角形2枚分の面積にして、分かっている底辺の長さで割ってみよう。',
     'base':'三角形2枚分の面積にして、分かっている高さで割ってみよう。',
-    'split-base':'底辺は3 cmと7 cmを合わせた長さ。高さは赤い点線だよ。',
+    'split-base':(p.parts?'底辺は'+p.parts[0]+' cmと'+p.parts[1]+' cmを合わせた長さ。高さは赤い点線だよ。':'底辺と高さを確認しよう。'),
     'area':'同じ三角形2枚で平行四辺形。底辺 × 高さ の半分だよ。'
   };
   host.append(action('ヒントを見る',()=>{diagram.replaceChildren(figure(p,{copy:true,mask:true}));note.textContent=tips[p.type];},'btn quiet'),note);
   numberAnswer(host,ui,unknown?'答え（cm）':'答え（cm²）',answer(p),unknown?'同じ三角形を2枚にした面積と、分かっている長さを使ってみよう。':'底辺とそれに直角な高さを探して、1枚分の面積を出そう。',{wrong:hooks.wrong,done(){
     host.append(e('p','formula',unknown?area(p)+' × 2 ÷ '+(p.type==='height'?p.base:p.height)+' = '+answer(p)+' cm':
-      (p.parts?'(3 + 7)':String(p.base))+' × '+p.height+' ÷ 2 = '+answer(p)+' cm²'));
+      (p.parts?('('+p.parts.join(' + ')+')'):String(p.base))+' × '+p.height+' ÷ 2 = '+answer(p)+' cm²'));
     hooks.done();
   }});
 }

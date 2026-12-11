@@ -27,6 +27,17 @@ export function meter(current, total, name = 'ステップ') {
   const box = element('div', 'meter');
   box.setAttribute('aria-label', name + ' ' + current + ' / ' + total);
   box.append(element('span', '', name + ' ' + current + ' / ' + total));
+  if (total > 10) {
+    const bar = element('progress','practice-progress');
+    bar.max = total; bar.value = current;
+    bar.setAttribute('aria-label','練習の進みぐあい');
+    box.append(bar);
+    if(name==='問題'&&total===25){
+      const ranks=['ウォームアップ','基本','標準','応用','チャレンジ'];
+      box.append(element('span','difficulty',ranks[Math.min(4,Math.floor((current-1)/5))]));
+    }
+    return box;
+  }
   for (let n = 1; n <= total; n++) {
     const pip = element('span', n <= current ? 'pip on' : 'pip');
     pip.setAttribute('aria-hidden', 'true');

@@ -1,14 +1,15 @@
 import { examples,problems,options,nextOp,reduceAt } from './model.js';
-import { showPractice } from '../../app/practice.js';
-function board(host,source,ui,hooks){
+import { showPractice,numberAnswer } from '../../app/practice.js';
+function board(host,source,ui,hooks,calculate=false){
   const {element:e,action}=ui;
   host.append(e('h2','','どこから計算する？'));
   const live=e('div');live.setAttribute('aria-live','polite');
   const expr=e('div','math-expression'), feedback=e('p','feedback'), controls=e('div','controls');
-  live.append(expr,feedback);host.append(live,controls);
+  const compute=e('div','order-calculation');
+  live.append(expr,feedback);host.append(live,controls,compute);
   let tokens=source;
   function draw(focus=false){
-    expr.textContent=tokens.join(' ');controls.replaceChildren();
+    expr.textContent=tokens.join(' ');controls.replaceChildren();compute.replaceChildren();
     if(tokens.length===1){feedback.textContent='答えは '+tokens[0]+'！';hooks.done();return;}
     for(const op of options(tokens))controls.append(action(op.label,()=>{
       const next=reduceAt(tokens,op.i);
@@ -17,16 +18,24 @@ function board(host,source,ui,hooks){
         feedback.textContent=tokens.includes('(')?'かっこの中で、先に計算できる場所を見てみよう。':
           'かけ算・わり算が先。同じ強さの記号なら左からだよ。';return;
       }
-      feedback.textContent=op.label+' を計算したよ。';tokens=next;draw(true);
+      const advance=()=>{feedback.textContent=op.label+' を計算したよ。';tokens=next;draw(true);};
+      if(calculate){
+        const value=reduceAt(tokens.slice(op.i-1,op.i+2),1)[0];
+        controls.replaceChildren(action('計算する場所を選び直す',()=>draw(true),'btn quiet'));
+        feedback.textContent='順番は合ってるよ。次は答えを入れよう。';
+        numberAnswer(compute,ui,op.label+' はいくつ？',value,'選んだところだけを見て、もう一度計算しよう。',{wrong:hooks.wrong,done:advance});
+        compute.querySelector('input')?.focus();
+      }else advance();
     }));
     controls.append(action('ヒント',()=>{feedback.textContent='次は「'+nextOp(tokens).label+'」を計算してみよう。';},'btn quiet'));
     if(focus)controls.querySelector('button')?.focus();
   }
   draw();
 }
+const easyNote=({element:e})=>e('p','kicker','チャレンジ：順番と計算の両方');
 export const order={id:'order',title:'計算の順番',icon:'✕',description:'式の中から、先に計算するところを選ぼう。',goal:'かっこ、かけ算・わり算、左からの順番を、操作して覚えよう。',problems,
   mount(root,mode,ui){
-    if(mode==='practice'){showPractice(root,this,ui,(h,p,k)=>board(h,p,ui,k));return;}
+    if(mode==='practice'){showPractice(root,this,ui,(h,p,k)=>{if(problems.indexOf(p)>=3)h.append(easyNote(ui));board(h,p,ui,k,problems.indexOf(p)>=3);});return;}
     const {element:e,action,link,titleBlock}=ui;
     root.append(titleBlock('いっしょに解く',this.title,'式を一手ずつ短くしよう。'));
     const panel=e('section','panel');root.append(panel);

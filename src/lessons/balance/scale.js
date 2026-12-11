@@ -9,12 +9,14 @@ export function drawScale(figure,{boxes,left,right,leftTotal,rightTotal}){
   const label=state==='level'?'つり合っている':state==='left-heavy'?'左が重い':'右が重い';
   const quantities=(count,weight)=>[count?'箱 '+count+'こ':'',weight===null?'おもりの数は ？':weight?'おもり '+weight+'こ':''].filter(Boolean).join('、')||'何ものっていない';
   const pan=(x,y,count,weight)=>{
-    const hasWeight=weight===null||weight>0, boxWidth=count?count*19-4:0;
+    const hasWeight=weight===null||weight>0;
+    const compact=count>=5&&hasWeight, step=compact?16:19, chip=compact?13:15;
+    const boxWidth=count?(count-1)*step+chip:0;
     const width=boxWidth+(hasWeight?(count?5:0)+46:0);
     const start=-width/2, wx=start+boxWidth+(count?5:0);
     const boxes=Array.from({length:count},(_,i)=>{
-      const x=start+i*19;
-      return `<rect x="${x}" y="-19" width="15" height="19" rx="3" fill="#ffdf7b" stroke="#855b22" stroke-width="1.5"/><path d="M${x+5} -16h5v5h-5z" fill="none" stroke="#855b22"/>`;
+      const x=start+i*step;
+      return `<rect x="${x}" y="-19" width="${chip}" height="19" rx="3" fill="#ffdf7b" stroke="#855b22" stroke-width="1.5"/><path d="M${x+5} -16h5v5h-5z" fill="none" stroke="#855b22"/>`;
     }).join('');
     const token=hasWeight?`<rect x="${wx}" y="-22" width="46" height="22" rx="6" fill="#deedff" stroke="#315988" stroke-width="1.5"/><text x="${wx+23}" y="-6" text-anchor="middle" fill="#19436f" font-size="13" font-weight="800">${weight===null?'？':weight+'こ'}</text>`:'';
     return `<g class="scale-pan" transform="translate(${x} ${y+84})">

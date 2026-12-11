@@ -1,26 +1,19 @@
+import { animalCases, balanceCases, geometryCases, angleCases, orderCases } from '../fixtures/answers.js';
 import { test, expect } from '@playwright/test';
+
+test.describe.configure({mode:'parallel'});
 
 test.use({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
 
 // Test expectations are authored independently of the production answer functions.
 const lessons = [
-  ['tsurukame', [[4, 2], [4, 6], [9, 2], [2, 5], [7, 4]], solveAnimals],
-  ['order', [
-    { wrong: '7 + 3', steps: ['3 × 4', '7 + 12'], answer: 19 },
-    { wrong: '4 × 2', steps: ['24 ÷ 4', '6 × 2'], answer: 12 },
-    { wrong: '8 + 3', steps: ['20 − 8', '12 + 3'], answer: 15 },
-    // This question has only one selectable operation at each step.
-    { wrong: null, steps: ['8 + 4', '12 ÷ 3'], answer: 4 },
-    { wrong: '2 + 3', steps: ['3 × 4', '2 + 12', '18 − 14'], answer: 4 },
-  ], solveOrder],
-  ['geometry', [
-    ['答え（cm²）', 12], ['答え（cm²）', 20], ['答え（cm²）', 33],
-    ['答え（cm）', 6], ['答え（cm）', 12],
-  ], async (page, [label, answer], stays) => solveNumber(page, label, answer,
-    label === '答え（cm）' ? '分かっている長さ' : '1枚分の面積', stays)],
-  ['angles', [60, 70, 73, 81, 108], (page, answer, stays) =>
-    solveNumber(page, '答え（度）', answer, '角の合計', stays)],
-  ['balance', [[2, 4, 5], [4, 3, 6], [3, 8, 7], [5, 0, 9], [4, 6, 8]], solveBalance],
+  ['tsurukame', animalCases, solveAnimals],
+  ['order', orderCases, solveOrder],
+  ['geometry', geometryCases, async (page, [label, value], stays) =>
+    solveNumber(page, label, value, label==='答え（cm）'?'分かっている長さ':'1枚分の面積', stays)],
+  ['angles', angleCases, (page, value, stays) =>
+    solveNumber(page, '答え（度）', value, '角の合計', stays)],
+  ['balance', balanceCases, solveBalance],
 ];
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -47,12 +40,22 @@ async function solveNumber(page, label, answer, wrongFeedback, stays) {
   await expect(status).toContainText('ぴったり');
 }
 
-async function solveAnimals(page, [cranes, turtles], stays) {
+async function solveAnimals(page, problem, stays) {
+  const [cranes, turtles, mode] = problem;
   const a = field(page, 'つるは 何びき？');
   const b = field(page, 'かめは 何びき？');
   const status = page.getByRole('status');
-  await expect(page.getByRole('heading', { name: 'ぜんぶで' + (cranes + turtles) + 'ひき。足は' +
-    (cranes * 2 + turtles * 4) + '本。つるとかめは何びきずつ？', exact: true })).toBeVisible();
+  const count = cranes + turtles;
+  const clue = mode === 'extra' ? '足は、ぜんぶつるの場合より' + (2 * turtles) + '本多い。'
+    : mode === 'less' ? '足は、ぜんぶかめの場合より' + (2 * cranes) + '本少ない。'
+    : '足は' + (cranes * 2 + turtles * 4) + '本。';
+  await expect(page.getByRole('heading', { name: 'ぜんぶで' + count + 'ひき。' + clue +
+    'つるとかめは何びきずつ？', exact: true })).toBeVisible();
+  if(mode==='less'){
+    await button(page,'ぜんぶかめの絵を見る').tap();
+    await expect(page.getByRole('list',{name:'つる0ひき、かめ'+count+'ひき',exact:true})).toBeVisible();
+    await button(page,'絵をとじる').tap();
+  }
   await expect(a).toHaveValue('');
   await expect(b).toHaveValue('');
   await enter(a, cranes + 1);
@@ -69,19 +72,13 @@ async function solveAnimals(page, [cranes, turtles], stays) {
 async function solveOrder(page, p, stays) {
   const expression = page.locator('.math-expression');
   const initial = await expression.innerText();
-  if (p.wrong !== null) {
-    await button(page, p.wrong).tap();
-    await expect(page.locator('.practice-body > div .feedback').first()).toContainText(/かけ算・わり算が先|かっこの中/);
-    await expect(expression).toHaveText(initial);
-    await stays();
-  } else {
-    await expect(page.locator('.practice-body .controls button')).toHaveCount(2); // operation and hint
-    await stays();
-  }
+  await button(page, p.wrong).tap();
+  await expect(page.locator('.practice-body > div .feedback').first()).toContainText(/かけ算・わり算が先|かっこの中/);
+  await expect(expression).toHaveText(initial);
+  await stays();
   for (const [index, step] of p.steps.entries()) {
     if (typeof step === 'string') {
       await button(page, step).tap();
-      if (p.wrong === null && index < p.steps.length - 1) await stays();
     } else {
       const [op, result] = step;
       await button(page, op).tap();
@@ -122,10 +119,24 @@ test('単元一覧とE2Eの対象が一致する', async ({ page }) => {
   for (const [i, [id]] of lessons.entries()) await expect(cards.nth(i)).toHaveAttribute('href', '#' + id);
 });
 
+test('トップから鶴亀算の見本を経て練習に入れる', async ({ page }) => {
+  await page.goto('#');
+  await page.getByRole('link').filter({has:page.getByRole('heading',{name:'つるかめ算',exact:true})}).tap();
+  await page.getByRole('link',{name:'いっしょに解く →',exact:true}).tap();
+  await button(page,'ぜんぶつるにする').tap();
+  await button(page,'入れ替えを試す').tap();
+  for(let i=0;i<3;i++)await button(page,'つる1ぴきを かめに かえる').tap();
+  await button(page,'式でたしかめる').tap();
+  await page.getByRole('link',{name:'じぶんで挑戦する →',exact:true}).tap();
+  await expect(counter(page,1,25)).toBeVisible();
+});
+
 for (const [id, questions, solve] of lessons) {
   test(id + '：全問で誤答から訂正し、最後まで進める', async ({ page }) => {
-    test.setTimeout(75_000);
+    test.setTimeout(180_000);
     await page.goto('#' + id + '/practice');
+    await expect(page.getByRole('progressbar',{name:'練習の進みぐあい'})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const total = questions.length;
     for (const [i, problem] of questions.entries()) {
       await test.step('問題 ' + (i + 1) + ' / ' + total, async () => {
@@ -139,11 +150,16 @@ for (const [id, questions, solve] of lessons) {
           await expect(result).toBeHidden();
         };
         await stays();
+        await expect(page.getByRole('progressbar')).toHaveAttribute('value', String(i + 1));
         await solve(page, problem, stays);
         await expect(forward).toBeVisible();
         await forward.tap();
         if (last) {
           await expect(page.getByRole('heading', { name: total + '問クリア！', exact: true })).toBeVisible();
+          await page.getByRole('link',{name:'学習のきろくを見る',exact:true}).tap();
+          const records=page.locator('.history-entry');
+          await expect(records).toHaveCount(1);
+          await expect(records.first()).toContainText(total+'問クリア');
         } else {
           await expect(counter(page, i + 2, total)).toBeVisible();
           await expect(next).toBeHidden();

@@ -7,7 +7,7 @@ export const readWhole = input => {
 
 export function showPractice(root, lesson, ui, renderProblem) {
   const {element:e,titleBlock,action,link,meter}=ui;
-  root.append(titleBlock('じぶんで挑戦',lesson.title+'の練習','5問に挑戦しよう。まちがえても、同じ問題でやり直せるよ。'));
+  root.append(titleBlock('じぶんで挑戦',lesson.title+'の練習',lesson.problems.length+'問に挑戦しよう。まちがえても、同じ問題でやり直せるよ。'));
   const panel=e('section','panel'); root.append(panel);
   let i=0, first=0;
   function show(focus=false) {

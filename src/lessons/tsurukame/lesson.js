@@ -6,7 +6,12 @@ const art = {
   crane: '<svg viewBox="0 0 70 60" aria-hidden="true"><path d="M35 39l-2 14m10-14 4 14" stroke="#344944" stroke-width="3" stroke-linecap="round"/><path d="M51 32c0 9-8 13-19 13-7 0-16-6-20-13 7 2 12 1 17-2l10-9c2-7 2-13 8-15 5-2 10 2 10 6-5 0-7 4-7 8z" fill="#fffdf0" stroke="#344944" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 11l10 4-11 2" fill="#ec9c53"/><circle cx="52" cy="11" r="1.6" fill="#263d39"/><path d="M34 34l-9 4m20-30 5-2" stroke="#ed8765" stroke-width="3" stroke-linecap="round"/></svg>',
   turtle: '<svg viewBox="0 0 70 60" aria-hidden="true"><path d="M16 39l-3 10m14-8-3 10m17-10 2 10m9-13 3 10" stroke="#344944" stroke-width="4" stroke-linecap="round"/><path d="M10 36l-7 6 13 1" fill="#6cb59a"/><circle cx="56" cy="32" r="9" fill="#9fd39c" stroke="#344944" stroke-width="2.5"/><path d="M11 39a20 20 0 0 1 40 0l-2 4H14z" fill="#84c292" stroke="#344944" stroke-width="2.5"/><path d="M22 38c0-7 3-12 9-18m4 18c0-7-2-12-4-18" stroke="#4d876f" stroke-width="2"/><circle cx="59" cy="30" r="1.5" fill="#263d39"/></svg>'
 };
-const question = p => 'ぜんぶで' + p.count + 'ひき。足は' + p.feet + '本。つるとかめは何びきずつ？';
+const question = p => {
+  const start = 'ぜんぶで' + p.count + 'ひき。';
+  if(p.mode==='extra') return start+'足は、ぜんぶつるの場合より'+(p.feet-2*p.count)+'本多い。つるとかめは何びきずつ？';
+  if(p.mode==='less') return start+'足は、ぜんぶかめの場合より'+(4*p.count-p.feet)+'本少ない。つるとかめは何びきずつ？';
+  return start+'足は'+p.feet+'本。つるとかめは何びきずつ？';
+};
 const hints = ['ぜんぶつるだと考えると、足は何本？','ぜんぶつるの足は、問題の足の数より何本少ない？','つる1ぴきをかめにかえると、足は2本増える。足りない分を2本ずつに分けてみよう。'];
 
 function drawBoard(box, s, ui) {
@@ -100,10 +105,12 @@ function practice(root, ui) {
     slot.append(heading);
     if (focus) heading.focus();
     const picture = e('ul','board'); picture.id = 'practice-picture'; picture.hidden = true;
-    drawBoard(picture,state(p.count,0),ui);
-    const toggle = action('ぜんぶつるの絵を見る', () => {
+    const allTurtles = p.mode === 'less';
+    const pictureLabel = allTurtles ? 'ぜんぶかめの絵を見る' : 'ぜんぶつるの絵を見る';
+    drawBoard(picture,state(p.count,allTurtles?p.count:0),ui);
+    const toggle = action(pictureLabel, () => {
       picture.hidden = !picture.hidden;
-      toggle.textContent = picture.hidden ? 'ぜんぶつるの絵を見る' : '絵をとじる';
+      toggle.textContent = picture.hidden ? pictureLabel : '絵をとじる';
       toggle.setAttribute('aria-expanded',String(!picture.hidden));
     },'btn quiet');
     toggle.setAttribute('aria-expanded','false'); toggle.setAttribute('aria-controls',picture.id);
@@ -123,10 +130,15 @@ function practice(root, ui) {
     form.append(inputs,answer); slot.append(form);
     const feedback = e('p','feedback'); feedback.setAttribute('role','status');
     const hintText = e('ol','hints'); hintText.id='hints'; hintText.setAttribute('aria-live','polite');
+        const problemHints = p.mode==='extra'
+      ? ['もしぜんぶつるなら、足は何本？','つる1ぴきをかめにかえると、足は2本増える。','多い足の数を2で割ると、かめの数になるよ。']
+      : p.mode==='less'
+        ? ['もしぜんぶかめなら、足は何本？','かめ1ぴきをつるにかえると、足は2本減る。','少ない足の数を2で割ると、つるの数になるよ。']
+        : hints;
     const more = action('ヒントを見る',() => {
-      hintText.append(e('li','',hints[hintText.children.length]));
+      hintText.append(e('li','',problemHints[hintText.children.length]));
       more.textContent = '次のヒントを見る';
-      if (hintText.children.length === hints.length) more.hidden = true;
+      if (hintText.children.length === problemHints.length) more.hidden = true;
     },'btn quiet');
     more.setAttribute('aria-controls',hintText.id);
     const next = action(index+1 < exercises.length ? '次の問題へ →' : '結果を見る →', () => {

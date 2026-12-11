@@ -1,3 +1,4 @@
+import { animalCases, balanceCases, geometryCases, angleCases, orderCases } from './fixtures/answers.js';
 const report=document.querySelector('#report');
 let checks=0;
 function assert(ok,message){if(!ok)throw Error(message);checks++;}
@@ -19,14 +20,22 @@ async function test(){
   const quiz=await frame('order/practice');d=quiz.contentDocument;
   click(d,'7 + 3');
   assert(d.querySelector('.feedback').textContent.includes('かけ算'),'wrong operation feedback');
-  click(d,'3 × 4');click(d,'7 + 12');click(d,'次の問題へ →');
-  click(d,'24 ÷ 4');click(d,'6 × 2');click(d,'次の問題へ →');
-  click(d,'20 − 8');click(d,'12 + 3');click(d,'次の問題へ →');
-  click(d,'8 + 4');click(d,'12 ÷ 3');click(d,'次の問題へ →');
-  click(d,'3 × 4');click(d,'2 + 12');click(d,'18 − 14');
-  click(d,'結果を見る →');assert(d.body.textContent.includes('5問クリア'),'order finish');width(d,'order');quiz.remove();
+  const finishPractice=(d,i,cases)=>click(d,i+1<cases.length?'次の問題へ →':'結果を見る →');
+  const enter=(op,n)=>{click(d,op);d.querySelector('input').value=n;click(d,'答えをたしかめる');};
+  for(const [i,p] of orderCases.entries()){
+    for(const [k,step] of p.steps.entries()){
+      if(typeof step==='string')click(d,step);
+      else if(i===3&&k===0){
+        click(d,step[0]);d.querySelector('input').value=step[1]-1;click(d,'答えをたしかめる');
+        assert(d.querySelector('.order-calculation .feedback').textContent.includes('もう一度計算'),'arithmetic mistake retains chosen subexpression');
+        d.querySelector('input').value=step[1];click(d,'答えをたしかめる');
+      }else enter(...step);
+    }
+    finishPractice(d,i,orderCases);
+  }
+  assert(d.body.textContent.includes(orderCases.length+'問クリア'),'order finish');width(d,'order');quiz.remove();
   const h=await frame('history');d=h.contentDocument;
-  assert(d.querySelector('.history-entry')?.textContent.includes('正解 4問'),'history survives a newly loaded page');width(d,'history');h.remove();
+  assert(d.querySelector('.history-entry')?.textContent.includes('正解 23問'),'history survives a newly loaded page');width(d,'history');h.remove();
   for(const w of [375,1000]){
     const g=await frame('geometry/learn',w);d=g.contentDocument;
     click(d,'傾いた三角形も見る');assert(d.querySelectorAll('.shape polygon').length===1,'single geometry piece');
@@ -54,23 +63,23 @@ async function test(){
     width(d,'balance');a.remove();
   }
   const tg=await frame('tsurukame/practice');d=tg.contentDocument;
-  for(const [i,[a,b]] of [[4,2],[4,6],[9,2],[2,5],[7,4]].entries()){
+  for(const [i,[a,b]] of animalCases.entries()){
     d.querySelector('input[name=cranes]').value=a;d.querySelector('input[name=turtles]').value=b;
-    click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+    click(d,'答えをたしかめる');finishPractice(d,i,animalCases);
   }
-  assert(d.body.textContent.includes('5問クリア'),'tsurukame five');tg.remove();
+  assert(d.body.textContent.includes('25問クリア'),'tsurukame five');tg.remove();
   const areas=await frame('geometry/practice');d=areas.contentDocument;
-  for(const [i,n] of [12,20,33,6,12].entries()){
+  for(const [i,[,n]] of geometryCases.entries()){
     if(i===0){d.querySelector('input').value=24;click(d,'答えをたしかめる');assert(d.body.textContent.includes('1枚分の面積を出そう'),'area feedback');}
-    d.querySelector('input').value=n;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+    d.querySelector('input').value=n;click(d,'答えをたしかめる');finishPractice(d,i,geometryCases);
   }
-  assert(d.body.textContent.includes('5問クリア'),'geometry five');areas.remove();
+  assert(d.body.textContent.includes('25問クリア'),'geometry five');areas.remove();
   const weights=await frame('balance/practice');d=weights.contentDocument;
-  for(const [i,[b,l,a]] of [[2,4,5],[4,3,6],[3,8,7],[5,0,9],[4,6,8]].entries()){
+  for(const [i,[b,l,a]] of balanceCases.entries()){
     if(l)click(d,'両方から '+l+'こ取る');click(d,'両方を '+b+'つに分ける');
-    d.querySelector('input').value=a;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+    d.querySelector('input').value=a;click(d,'答えをたしかめる');finishPractice(d,i,balanceCases);
   }
-  assert(d.body.textContent.includes('5問クリア'),'balance five');weights.remove();
+  assert(d.body.textContent.includes('25問クリア'),'balance five');weights.remove();
   const intro=await frame('angles/learn');d=intro.contentDocument;
   for(let i=0;i<3;i++)click(d,'角を1つならべる');
   assert(d.querySelector('.formula').textContent.includes('180°'),'three angles make a straight line');
@@ -78,11 +87,11 @@ async function test(){
   assert(d.querySelector('.formula').textContent.includes('540°'),'pentagon partitions into three triangles');
   width(d,'angle lesson');intro.remove();
   const angle=await frame('angles/practice');d=angle.contentDocument;
-  for(const [i,v] of [60,70,73,81,108].entries()){
+  for(const [i,v] of angleCases.entries()){
     if(i===2){click(d,'ヒントを見る');assert(d.body.textContent.includes('右下の内角と125°'),'exterior angle hint');}
-    d.querySelector('input').value=v;click(d,'答えをたしかめる');click(d,i<4?'次の問題へ →':'結果を見る →');
+    d.querySelector('input').value=v;click(d,'答えをたしかめる');finishPractice(d,i,angleCases);
   }
-  assert(d.body.textContent.includes('5問クリア'),'angle five');angle.remove();
+  assert(d.body.textContent.includes('25問クリア'),'angle five');angle.remove();
   const a=await frame('history');assert(a.contentDocument.querySelectorAll('.history-entry').length===5,'all five saved sessions');a.remove();
  } finally {
    if(backup===null)localStorage.removeItem(key);else localStorage.setItem(key,backup);

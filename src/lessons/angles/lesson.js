@@ -34,7 +34,7 @@ function regular(n,fan=0){
   return svg;
 }
 function questionDiagram(p,showHint=false) {
-  if(p.type==='regular')return regular(p.sides,showHint?p.sides-3:0);
+  if(p.type==='regular'||p.type==='regular-sum')return regular(p.sides,showHint?p.sides-3:0);
   const svg=canvas(p.question+' 分かっている角：'+p.known.join('度、')+'度。');
   if(p.sides===4){
     const q=[[81,155],[261,155],[235,53],[103,45]];svg.append(poly(q,'#e6f4e1'));
