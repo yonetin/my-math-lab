@@ -161,7 +161,17 @@ function practice(root, ui) {
       if (g.kind==='correct') {
         solved=true; if(!wrong)first++;
         if(index+1===exercises.length)saved=saveHistory('tsurukame',exercises.length,first);
-        feedback.textContent=counted+' 両方ぴったり！';
+        const message = counted+' 両方ぴったり！';
+        if (index===0) {
+          const badge = e('span','answer-celebration');
+          const star = () => {
+            const mark = e('span','answer-celebration__star','✦');
+            mark.setAttribute('aria-hidden','true');
+            return mark;
+          };
+          badge.append(star(),e('strong','','できた！'),star());
+          feedback.replaceChildren(badge,e('span','',message));
+        } else feedback.textContent=message;
         ci.readOnly=true; ti.readOnly=true; answer.disabled=true;
         next.hidden=false; more.hidden=true; next.focus(); return;
       }
