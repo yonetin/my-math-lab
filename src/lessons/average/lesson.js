@@ -1,5 +1,6 @@
 import { problems, answer, explain, hintFor, levelOne } from './model.js';
 import { showPractice, numberAnswer } from '../../app/practice.js';
+import { celebrateAverage } from './celebrate.js';
 
 function practice(host,p,ui,hooks){
   const {element:e,action}=ui;
@@ -12,7 +13,7 @@ function practice(host,p,ui,hooks){
   const note=e('p','feedback');note.setAttribute('aria-live','polite');
   host.append(action('ヒントを見る',()=>{note.textContent=hintFor[p.kind];},'btn quiet'),note);
   numberAnswer(host,ui,'答え（'+p.unit+'）',answer(p),hintFor[p.kind],{wrong:hooks.wrong,done(){
-    host.append(e('p','formula',explain(p)));hooks.done();
+    celebrateAverage(host,e,explain(p));hooks.done();
   }},{decimal:true});
 }
 
@@ -20,7 +21,10 @@ export const average={id:'average',title:'平均',icon:'≋',
   description:'でこぼこをならして、1つ分の大きさを考えよう。',
   goal:'平均を求めたり、平均から合計や分からない数を見つけたりしよう。',problems,
   mount(root,mode,ui){
-    if(mode==='practice'){showPractice(root,this,ui,(host,p,hooks)=>practice(host,p,ui,hooks));return;}
+    if(mode==='practice'){
+      const arena=ui.element('div','average-arena');root.append(arena);
+      showPractice(arena,this,ui,(host,p,hooks)=>practice(host,p,ui,hooks));return;
+    }
     const {element:e,action,link,titleBlock}=ui;
     root.append(titleBlock('いっしょに解く',this.title,'3つのお皿のおはじきを、同じ数にしよう。'));
     const panel=e('section','panel');root.append(panel);

@@ -166,6 +166,7 @@ for (const [id, questions, solve] of lessons) {
           await expect(next).toBeHidden();
           await expect(result).toBeHidden();
           await expect(page.getByText('できた！',{exact:true})).toBeHidden();
+          await expect(page.getByText('PERFECT!',{exact:true})).toBeHidden();
         };
         await stays();
         await expect(page.getByRole('progressbar')).toHaveAttribute('value', String(i + 1));
@@ -176,6 +177,16 @@ for (const [id, questions, solve] of lessons) {
           await expect(celebration).toHaveCSS('animation-name','answer-celebration-pop');
           await expectCompact(celebration);
         }else await expect(celebration).toBeHidden();
+        const victory = page.getByRole('region',{name:'大正解！'});
+        if(id==='average'){
+          await expect(victory.getByText('PERFECT!',{exact:true})).toBeVisible();
+          await expect(victory.locator('.formula')).toContainText(' = ');
+          if(i===0){
+            await expect(victory.locator('img')).toBeVisible();
+            await expect.poll(()=>victory.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+            expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+          }
+        }else await expect(victory).toBeHidden();
         await expect(forward).toBeVisible();
         await forward.tap();
         await expect(celebration).toBeHidden();
@@ -190,6 +201,7 @@ for (const [id, questions, solve] of lessons) {
           await expect(next).toBeHidden();
           await expect(result).toBeHidden();
           await expect(page.getByText('できた！',{exact:true})).toBeHidden();
+          await expect(page.getByText('PERFECT!',{exact:true})).toBeHidden();
         }
       });
     }
@@ -225,4 +237,19 @@ test('平均：トップから見本でおはじきをならし、練習へ', as
   await expect(page.getByRole('status')).toContainText('15 ÷ 3 = 5');
   await page.getByRole('link',{name:'じぶんで挑戦する →',exact:true}).tap();
   await expect(counter(page,1,25)).toBeVisible();
+});
+test('平均：幅320の動きを減らす設定でもPERFECTと式を表示', async ({ page }) => {
+  await page.setViewportSize({width:320,height:667});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('#average/practice');
+  await enter(field(page,'答え（こ）'),6);
+  await submit(page);
+  const victory=page.getByRole('region',{name:'大正解！'});
+  await expect(victory.getByText('PERFECT!',{exact:true})).toBeVisible();
+  await expect(victory.locator('.formula')).toHaveText('（4 + 8）÷ 2 = 6 こ');
+  await expect(victory.locator('.average-victory__mascot')).toHaveCSS('animation-name','none');
+  await expect(victory.locator('.average-victory__confetti i').first()).toHaveCSS('animation-name','none');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await button(page,'次の問題へ →').tap();
+  await expect(victory).toBeHidden();
 });
