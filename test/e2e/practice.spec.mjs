@@ -171,6 +171,7 @@ for (const [id, questions, solve] of lessons) {
         await expect(victory).toBeHidden();
         if (last) {
           await expect(page.getByRole('heading', { name: total + '問クリア！', exact: true })).toBeVisible();
+          await expect(page.locator('main')).not.toContainText('最初の答えで正解');
           await page.getByRole('link',{name:'学習のきろくを見る',exact:true}).tap();
           const records=page.locator('.history-entry');
           await expect(records).toHaveCount(1);
@@ -358,4 +359,29 @@ test('実ブラウザの音声エンジンで短い波形を合成できる',asy
   expect(peaks.second).toBeGreaterThan(.025);
   expect(peaks.overall).toBeLessThan(.15);
   expect(peaks.silentAfter).toBe(0);
+});
+
+test('メダル棚：旧形式の完走履歴を残し、1年版のキーは読み込まない',async({page:p})=>{
+  await p.setViewportSize({width:320,height:667});
+  await p.goto('#history');
+  await expect(p.getByText('メダル 0 / 6',{exact:true})).toBeVisible();
+  const old=[
+    {id:'average',total:25,firstTry:4,at:'2024-01-03T10:15:00Z'},
+    {id:'tsurukame',total:25,firstTry:9,at:'2024-01-02T10:15:00Z'},
+    {id:'average',total:25,firstTry:11,at:'2024-01-01T10:15:00Z'},
+  ];
+  await p.evaluate(rows=>{
+    localStorage.setItem('my-math-lab.practice.v1',JSON.stringify(rows));
+    localStorage.setItem('my-math-lab-grade1.practice.v1',JSON.stringify([{...rows[0],id:'order'}]));
+    localStorage.setItem('my-math-lab.progress.v1',JSON.stringify({recent:'order',units:{order:{next:null,cleared:Array.from({length:25},(_,i)=>i+1)},balance:{next:2,cleared:[1]}}}));
+  },old);
+  await p.reload();
+  await expect(p.getByText('メダル 3 / 6',{exact:true})).toBeVisible();
+  await expect(p.locator('.medal-card.is-earned h3')).toHaveText(['つるかめ算','計算の順番','平均']);
+  await expect(p.locator('.history-entry strong')).toHaveText(['平均','つるかめ算','平均']);
+  await expect(p.locator('.history-entry time').first()).toHaveAttribute('datetime',old[0].at);
+  await expect(p.locator('main')).not.toContainText('最初の答えで正解');
+  await expect.poll(()=>p.locator('.medal-hero img').evaluate(i=>i.naturalWidth)).toBeGreaterThan(0);
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  expect(await p.evaluate(()=>JSON.parse(localStorage.getItem('my-math-lab.practice.v1')))).toEqual(old);
 });

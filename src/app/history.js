@@ -1,3 +1,5 @@
+import { problemCount, readProgress } from './progress.js';
+
 const key = 'my-math-lab.practice.v1';
 export function readHistory(storage) {
   try {
@@ -15,15 +17,58 @@ export function saveHistory(id, total, firstTry, storage, at = new Date()) {
   } catch { return false; }
 }
 export function historyView(root, lessons, ui) {
-  const {element:e,titleBlock}=ui;
-  root.append(titleBlock('マイノート','学習のきろく','このブラウザで最後まで解いた練習が、新しい順に残るよ。'));
-  const list=e('ul','history-list');
+  const {element:e,titleBlock,link}=ui;
+  const rows=readHistory();
   const titles=new Map(lessons.map(x=>[x.id,x.title]));
-  const format=new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  for (const row of readHistory()) {
-    const li=e('li','history-entry');
-    li.append(e('strong','',titles.get(row.id) ?? '算数の練習'),e('span','',row.total+'問クリア ／ 最初の答えで正解 '+row.firstTry+'問'),e('span','history-date',format.format(new Date(row.at))));
-    list.append(li);
+  const earned=new Set(lessons.filter(lesson=>{
+    const total=problemCount(lesson);
+    return rows.some(row=>row.id===lesson.id && row.total===total)
+      || readProgress(lesson.id,total).cleared.length===total;
+  }).map(lesson=>lesson.id));
+
+  const hero=titleBlock('★ メダル コレクション','学習のきろく','全問クリアしたステージのメダルを集めよう。');
+  hero.classList.add('medal-hero');
+  hero.append(e('p','medal-total','メダル '+earned.size+' / '+lessons.length));
+  const dopa=e('img','medal-mascot');
+  dopa.src=new URL('../lessons/average/dopapyon.svg',import.meta.url).href;
+  dopa.alt='';
+  hero.append(dopa);
+  root.append(hero);
+
+  const gallery=e('section','medal-gallery');
+  const galleryTitle=e('h2','', 'メダルの棚');galleryTitle.id='medal-gallery-title';
+  gallery.setAttribute('aria-labelledby',galleryTitle.id);
+  const shelf=e('ul','medal-shelf');
+  for (const [i,lesson] of lessons.entries()) {
+    const has=earned.has(lesson.id);
+    const card=e('li','medal-card'+(has?' is-earned':''));
+    card.dataset.stage=lesson.id;
+    const mark=e('span','medal-mark',lesson.icon ?? '★');mark.setAttribute('aria-hidden','true');
+    card.append(e('span','medal-stage','STAGE '+String(i+1).padStart(2,'0')), mark,
+      e('h3','',lesson.title),e('span','medal-state',has?'ゲット！':'チャレンジ待ち'));
+    shelf.append(card);
   }
-  root.append(list.children.length ? list : e('p','panel','まだ記録はないよ。練習を最後まで解いてみよう。'));
+  gallery.append(galleryTitle,shelf);root.append(gallery);
+
+  const timeline=e('section','medal-timeline');
+  const heading=e('h2','','練習の記録');heading.id='practice-record-title';
+  timeline.setAttribute('aria-labelledby',heading.id);timeline.append(heading);
+  if (!rows.length) {
+    const empty=e('div','medal-empty');
+    empty.append(e('p','','まだ れんしゅうの きろくは ないよ。'),link('ステージを選ぶ →','#','btn primary'));
+    timeline.append(empty);
+  } else {
+    const list=e('ul','history-list');
+    const format=new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    for (const row of rows) {
+      const li=e('li','history-entry');
+      const star=e('span','history-star','★');star.setAttribute('aria-hidden','true');
+      const day=e('time','history-date',format.format(new Date(row.at)));day.dateTime=row.at;
+      const copy=e('div','history-entry-copy');
+      copy.append(e('strong','',titles.get(row.id) ?? '算数の練習'),e('span','history-count',row.total+'問クリア！'));
+      li.append(star,copy,day);list.append(li);
+    }
+    timeline.append(list);
+  }
+  root.append(timeline);
 }

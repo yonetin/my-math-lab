@@ -32,7 +32,7 @@ export function practiceRun(id,total,start) {
       const {element:e,action,link}=ui;
       const complete=attempts===total;
       const h=e('h2','',attempts+'問クリア！'); h.tabIndex=-1;
-      panel.replaceChildren(h,e('p','','今回解いた'+attempts+'問のうち、最初の答えで正解したのは'+first+'問。'));
+      panel.replaceChildren(h);
       if(complete)panel.append(e('p','',saved?'このブラウザにきろくを保存したよ。':'このブラウザではきろくを保存できなかったよ。'));
       panel.append(link('学習のきろくを見る','#history','btn'),
         action('第1問からとく',again,'btn'));
