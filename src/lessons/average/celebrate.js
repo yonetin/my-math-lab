@@ -7,7 +7,7 @@ const confetti=[
   [-88,52,-120,'#abafff'],[-126,7,-140,'#fff477'],
 ];
 
-export function celebrateAverage(host,element,formula){
+export function celebrateCorrect(host,element,formula){
   const banner=element('section','average-victory');
   banner.setAttribute('aria-label','大正解！');
   const ribbon=element('p','average-victory__ribbon','PERFECT!');
@@ -23,6 +23,7 @@ export function celebrateAverage(host,element,formula){
     paper.append(piece);
   }
   burst.append(paper,mascot);
-  banner.append(ribbon,burst,element('p','formula average-victory__formula',formula));
+  banner.append(ribbon,burst);
+  if(formula)banner.append(element('p','formula average-victory__formula',formula));
   host.append(banner);
 }

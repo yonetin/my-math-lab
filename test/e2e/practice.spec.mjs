@@ -23,21 +23,6 @@ const field = (page, name) => page.getByRole('textbox', { name, exact: true });
 const counter = (page, n, total) => page.getByText('問題 ' + n + ' / ' + total, { exact: true });
 const submit = page => button(page, '答えをたしかめる').tap();
 
-async function expectCompact(badge) {
-  const shape = await badge.evaluate(el => {
-    const banner = el.getBoundingClientRect();
-    const panel = el.parentElement.getBoundingClientRect();
-    return {
-      ratio: banner.width / panel.width,
-      centerOffset: Math.abs((banner.left + banner.right - panel.left - panel.right) / 2),
-      noOverflow: document.documentElement.scrollWidth <= innerWidth,
-    };
-  });
-  expect(shape.ratio).toBeLessThan(0.72);
-  expect(shape.centerOffset).toBeLessThan(2);
-  expect(shape.noOverflow).toBe(true);
-}
-
 async function enter(input, value) {
   await input.tap();
   await input.fill('');
@@ -165,31 +150,25 @@ for (const [id, questions, solve] of lessons) {
           await expect(counter(page, i + 1, total)).toBeVisible();
           await expect(next).toBeHidden();
           await expect(result).toBeHidden();
-          await expect(page.getByText('できた！',{exact:true})).toBeHidden();
           await expect(page.getByText('PERFECT!',{exact:true})).toBeHidden();
         };
         await stays();
         await expect(page.getByRole('progressbar')).toHaveAttribute('value', String(i + 1));
         await solve(page, problem, stays);
-        const celebration=page.locator('.answer-celebration');
-        if(id==='tsurukame'&&i===0){
-          await expect(celebration.getByText('できた！',{exact:true})).toBeVisible();
-          await expect(celebration).toHaveCSS('animation-name','answer-celebration-pop');
-          await expectCompact(celebration);
-        }else await expect(celebration).toBeHidden();
         const victory = page.getByRole('region',{name:'大正解！'});
-        if(id==='average'){
-          await expect(victory.getByText('PERFECT!',{exact:true})).toBeVisible();
-          await expect(victory.locator('.formula')).toContainText(' = ');
-          if(i===0){
-            await expect(victory.locator('img')).toBeVisible();
-            await expect.poll(()=>victory.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
-            expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-          }
-        }else await expect(victory).toBeHidden();
+        await expect(victory).toHaveCount(1);
+        await expect(victory.getByText('PERFECT!',{exact:true})).toBeVisible();
+        if(id==='average')await expect(victory.locator('.formula')).toContainText(' = ');
+        if(i===0){
+          const mascot=victory.locator('img');
+          await expect(mascot).toBeVisible();
+          await expect(mascot).toHaveCSS('animation-name','average-spring');
+          await expect.poll(()=>mascot.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+          expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        }
         await expect(forward).toBeVisible();
         await forward.tap();
-        await expect(celebration).toBeHidden();
+        await expect(victory).toBeHidden();
         if (last) {
           await expect(page.getByRole('heading', { name: total + '問クリア！', exact: true })).toBeVisible();
           await page.getByRole('link',{name:'学習のきろくを見る',exact:true}).tap();
@@ -200,7 +179,6 @@ for (const [id, questions, solve] of lessons) {
           await expect(counter(page, i + 2, total)).toBeVisible();
           await expect(next).toBeHidden();
           await expect(result).toBeHidden();
-          await expect(page.getByText('できた！',{exact:true})).toBeHidden();
           await expect(page.getByText('PERFECT!',{exact:true})).toBeHidden();
         }
       });
@@ -210,15 +188,15 @@ for (const [id, questions, solve] of lessons) {
 
 test.describe('動きを減らす設定', () => {
   test.use({ reducedMotion: 'reduce', isMobile: false, viewport: {width:1060,height:820} });
-  test('正解時の「できた！」は動かさずに表示する', async ({ page }) => {
+  test('つるかめ算でもPERFECTを動かさずに表示する', async ({ page }) => {
     await page.goto('#tsurukame/practice');
     await enter(field(page,'つるは 何びき？'),4);
     await enter(field(page,'かめは 何びき？'),2);
     await submit(page);
-    const badge=page.locator('.answer-celebration');
-    await expect(badge.getByText('できた！',{exact:true})).toBeVisible();
-    await expect(badge).toHaveCSS('animation-name','none');
-    await expectCompact(badge);
+    const victory=page.getByRole('region',{name:'大正解！'});
+    await expect(victory.getByText('PERFECT!',{exact:true})).toBeVisible();
+    await expect(victory.locator('.average-victory__mascot')).toHaveCSS('animation-name','none');
+    await expect(victory.locator('.average-victory__confetti i').first()).toHaveCSS('animation-name','none');
     await expect(button(page,'次の問題へ →')).toBeVisible();
   });
 });

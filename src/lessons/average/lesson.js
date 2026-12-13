@@ -1,6 +1,5 @@
 import { problems, answer, explain, hintFor, levelOne } from './model.js';
 import { showPractice, numberAnswer } from '../../app/practice.js';
-import { celebrateAverage } from './celebrate.js';
 
 function practice(host,p,ui,hooks){
   const {element:e,action}=ui;
@@ -13,7 +12,7 @@ function practice(host,p,ui,hooks){
   const note=e('p','feedback');note.setAttribute('aria-live','polite');
   host.append(action('ヒントを見る',()=>{note.textContent=hintFor[p.kind];},'btn quiet'),note);
   numberAnswer(host,ui,'答え（'+p.unit+'）',answer(p),hintFor[p.kind],{wrong:hooks.wrong,done(){
-    celebrateAverage(host,e,explain(p));hooks.done();
+    hooks.done(explain(p));
   }},{decimal:true});
 }
 

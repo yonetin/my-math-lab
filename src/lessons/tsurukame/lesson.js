@@ -1,6 +1,7 @@
 import { example, exercises, state, step, grade } from './model.js';
 
 import { saveHistory } from '../../app/history.js';
+import { celebrateCorrect } from '../average/celebrate.js';
 
 const art = {
   crane: '<svg viewBox="0 0 70 60" aria-hidden="true"><path d="M35 39l-2 14m10-14 4 14" stroke="#344944" stroke-width="3" stroke-linecap="round"/><path d="M51 32c0 9-8 13-19 13-7 0-16-6-20-13 7 2 12 1 17-2l10-9c2-7 2-13 8-15 5-2 10 2 10 6-5 0-7 4-7 8z" fill="#fffdf0" stroke="#344944" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 11l10 4-11 2" fill="#ec9c53"/><circle cx="52" cy="11" r="1.6" fill="#263d39"/><path d="M34 34l-9 4m20-30 5-2" stroke="#ed8765" stroke-width="3" stroke-linecap="round"/></svg>',
@@ -161,17 +162,10 @@ function practice(root, ui) {
       if (g.kind==='correct') {
         solved=true; if(!wrong)first++;
         if(index+1===exercises.length)saved=saveHistory('tsurukame',exercises.length,first);
-        const message = counted+' 両方ぴったり！';
-        if (index===0) {
-          const badge = e('span','answer-celebration');
-          const star = () => {
-            const mark = e('span','answer-celebration__star','✦');
-            mark.setAttribute('aria-hidden','true');
-            return mark;
-          };
-          badge.append(star(),e('strong','','できた！'),star());
-          feedback.replaceChildren(badge,e('span','',message));
-        } else feedback.textContent=message;
+        feedback.textContent=counted+' 両方ぴったり！';
+        const victory=e('div','tsurukame-victory');
+        slot.insertBefore(victory,next);
+        celebrateCorrect(victory,e);
         ci.readOnly=true; ti.readOnly=true; answer.disabled=true;
         next.hidden=false; more.hidden=true; next.focus(); return;
       }

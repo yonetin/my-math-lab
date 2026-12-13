@@ -1,4 +1,5 @@
 import { saveHistory } from './history.js';
+import { celebrateCorrect } from '../lessons/average/celebrate.js';
 
 export const readWhole = input => {
   const s = String(input ?? '').trim().replace(/[０-９]/g,c=>String(c.charCodeAt(0)-0xff10));
@@ -22,9 +23,10 @@ export function showPractice(root, lesson, ui, renderProblem) {
     panel.replaceChildren(meter(i+1,lesson.problems.length,'問題'),host,foot);
     renderProblem(host,lesson.problems[i],{
       wrong(){if(!solved)mistake=true;},
-      done(){
+      done(formula){
         if(solved)return;
         solved=true; if(!mistake)first++;
+        celebrateCorrect(host,e,formula);
         const last=i===lesson.problems.length-1;
         const saved=last ? saveHistory(lesson.id,lesson.problems.length,first) : false;
         const next=action(last?'結果を見る →':'次の問題へ →',()=>{
