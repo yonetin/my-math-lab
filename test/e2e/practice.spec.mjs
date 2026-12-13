@@ -296,3 +296,66 @@ test('25問目だけ解いても全問クリアや完走履歴にはならない
   await page.goto('#average/practice/999');
   await expect(counter(page,1,25)).toBeVisible();
 });
+
+test('効果音は初期オフ。オンなら全6単元の正解だけで二音鳴り、設定が残る',async({page})=>{
+  await page.setViewportSize({width:320,height:667});
+  await page.addInitScript(()=>{
+    globalThis.__soundNotes=[];
+    class SoundContext {
+      state='suspended';currentTime=1;destination={};
+      resume(){this.state='running';return Promise.resolve();}
+      createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}
+      createOscillator(){
+        return {frequency:{value:0},connect(){},disconnect(){},start(at){
+          globalThis.__soundNotes.push({frequency:this.frequency.value, at:Math.round(at*1000)});
+        },stop(){}};
+      }
+    }
+    globalThis.AudioContext=SoundContext;
+  });
+  const toggle=page.getByRole('button',{name:'効果音',exact:true});
+  const notes=()=>page.evaluate(()=>globalThis.__soundNotes);
+  await page.goto('#average/practice');
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  const [unit,value]=averageCases[0];
+  await enter(field(page,'答え（'+unit+'）'),value);await submit(page);
+  await expect(page.getByText('PERFECT!',{exact:true})).toBeVisible();
+  expect(await notes()).toEqual([]);
+  await toggle.tap();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  for(const [i,[id,questions,solve]] of lessons.entries()){
+    await page.goto('#'+id+'/practice/1');
+    await solve(page,questions[0],async()=>{expect(await notes()).toHaveLength(2*i);});
+    await expect.poll(notes).toHaveLength(2*(i+1));
+    const cue=(await notes()).slice(-2);
+    expect(cue).toEqual([{frequency:784,at:1008},{frequency:1046.5,at:1066}]);
+    await expect(page.getByText('PERFECT!',{exact:true})).toBeVisible();
+  }
+  await toggle.tap();
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await page.goto('#average/practice/1');
+  await enter(field(page,'答え（'+unit+'）'),value);await submit(page);
+  await expect(page.getByText('PERFECT!',{exact:true})).toBeVisible();
+  expect(await notes()).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('実ブラウザの音声エンジンで短い波形を合成できる',async({page})=>{
+  await page.goto('#');
+  const peaks=await page.evaluate(async()=>{
+    const {scheduleCorrectChime}=await import(new URL('./src/app/sound.js',location.href).href);
+    const rate=48000;
+    const context=new OfflineAudioContext(1,rate/2,rate);
+    scheduleCorrectChime(context);
+    const samples=(await context.startRendering()).getChannelData(0);
+    const peak=(from,to)=>samples.slice(Math.floor(from*rate),Math.floor(to*rate)).reduce((p,v)=>Math.max(p,Math.abs(v)),0);
+    return {first:peak(.016,.050),second:peak(.070,.100),silentAfter:peak(.25,.49),overall:peak(0,.49)};
+  });
+  expect(peaks.first).toBeGreaterThan(.025);
+  expect(peaks.second).toBeGreaterThan(.025);
+  expect(peaks.overall).toBeLessThan(.15);
+  expect(peaks.silentAfter).toBe(0);
+});

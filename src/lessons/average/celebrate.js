@@ -1,3 +1,5 @@
+import { playCorrectChime } from '../../app/sound.js';
+
 const mascotUrl=new URL('./dopapyon.svg',import.meta.url).href;
 const confetti=[
   [-115,-62,-100,'#ff7ac4'],[-89,-102,125,'#fff477'],[-62,-79,-155,'#80fce4'],
@@ -26,4 +28,5 @@ export function celebrateCorrect(host,element,formula){
   banner.append(ribbon,burst);
   if(formula)banner.append(element('p','formula average-victory__formula',formula));
   host.append(banner);
+  playCorrectChime();
 }
