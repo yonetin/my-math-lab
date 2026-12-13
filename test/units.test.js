@@ -1,4 +1,4 @@
-import { animalCases, balanceCases, geometryCases, angleCases, orderCases } from './fixtures/answers.js';
+import { animalCases, balanceCases, geometryCases, angleCases, orderCases, averageCases } from './fixtures/answers.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lessons } from '../src/lessons/registry.js';
@@ -9,9 +9,12 @@ import { problems as angleProblems,answer as angleAnswer,angleSum } from '../src
 import { triangles,area,answer as areaAnswer,points } from '../src/lessons/geometry/model.js';
 import { readHistory,saveHistory } from '../src/app/history.js';
 
-test('five published lessons, twenty-five original practice problems each',()=>{
-  assert.equal(lessons.length,5);
-  assert.deepEqual(lessons.map(x=>(x.problems??x.exercises).length),[25,25,25,25,25]);
+import { problems as averageProblems, answer as averageAnswer, levelOne } from '../src/lessons/average/model.js';
+import { readDecimal, readWhole } from '../src/app/practice.js';
+
+test('six lessons, twenty-five original practice problems each',()=>{
+  assert.equal(lessons.length,6);
+  assert.deepEqual(lessons.map(x=>(x.problems??x.exercises).length),[25,25,25,25,25,25]);
 });
 test('order: parentheses, precedence, and ties go left to right',()=>{
   assert.deepEqual(examples.map(solve),[14,8,20]);
@@ -55,10 +58,24 @@ test('balance: the heavier pan moves down and equal pans stay level',()=>{
 });
 
 test('every exercise has an independent oracle and no repeated problem data',()=>{
-  const fixtures=[animalCases,orderCases,geometryCases,angleCases,balanceCases];
+  const fixtures=[animalCases,orderCases,geometryCases,angleCases,balanceCases,averageCases];
   for(const [i,lesson] of lessons.entries()){
     const items=lesson.problems??lesson.exercises;
     assert.equal(fixtures[i].length,items.length,lesson.id);
     assert.equal(new Set(items.map(x=>JSON.stringify(x))).size,items.length,lesson.id);
   }
+});
+
+test('average: all 25 independent answers and redistribution preserve the total',()=>{
+  assert.deepEqual(averageProblems.map(averageAnswer),averageCases.map(([,a])=>a));
+  let values=[2,4,9];
+  for(let i=0;i<4;i++){values=levelOne(values);assert.equal(values.reduce((a,b)=>a+b,0),15);}
+  assert.deepEqual(values,[5,5,5]);
+  assert.deepEqual(levelOne([5,5,5]),[5,5,5]);
+  assert.deepEqual(levelOne([4,5,5]),[4,5,5]);
+});
+test('decimal input is opt-in and accepts full-width decimal notation',()=>{
+  for(const s of ['6.5','６．５',' 6.50 '])assert.equal(readDecimal(s),6.5);
+  for(const s of ['','1.','1,5','1e2','6.555'])assert.equal(readDecimal(s),null);
+  assert.equal(readWhole('6.5'),null);
 });

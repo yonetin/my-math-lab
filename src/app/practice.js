@@ -5,6 +5,11 @@ export const readWhole = input => {
   return /^\d{1,4}$/.test(s) ? Number(s) : null;
 };
 
+export const readDecimal = input => {
+  const s = String(input ?? '').trim().replace(/[０-９]/g,c=>String(c.charCodeAt(0)-0xff10)).replaceAll('．','.');
+  return /^\d{1,4}(?:\.\d{1,2})?$/.test(s) ? Number(s) : null;
+};
+
 export function showPractice(root, lesson, ui, renderProblem) {
   const {element:e,titleBlock,action,link,meter}=ui;
   root.append(titleBlock('じぶんで挑戦',lesson.title+'の練習',lesson.problems.length+'問に挑戦しよう。まちがえても、同じ問題でやり直せるよ。'));
@@ -38,17 +43,17 @@ export function showPractice(root, lesson, ui, renderProblem) {
   show();
 }
 
-export function numberAnswer(host,ui,label,expected,feedback,hooks) {
+export function numberAnswer(host,ui,label,expected,feedback,hooks,{decimal=false}={}) {
   const {element:e}=ui;
   const form=e('form','quiz'), l=e('label','field',label), input=e('input');
-  input.type='text'; input.inputMode='numeric'; input.maxLength=4; input.autocomplete='off';
+  input.type='text'; input.inputMode=decimal?'decimal':'numeric'; input.maxLength=decimal?7:4; input.autocomplete='off';
   l.append(input);
   const submit=e('button','btn primary','答えをたしかめる'); submit.type='submit';
   const msg=e('p','feedback');msg.setAttribute('role','status');
   form.append(l,submit,msg);host.append(form);
   form.addEventListener('submit',ev=>{
     ev.preventDefault();
-    const n=readWhole(input.value);
+    const n=(decimal?readDecimal:readWhole)(input.value);
     if(n===null){msg.textContent='数字を入れてね。';return;}
     if(n!==expected){msg.textContent=feedback;hooks.wrong();return;}
     msg.classList.add('correct');msg.textContent='ぴったり！ '+expected;

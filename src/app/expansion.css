@@ -9,3 +9,8 @@
 .balance-scale figcaption{display:inline-block;margin-top:.32rem;padding:.18rem .68rem;border-radius:1rem;background:var(--mint);color:var(--teal);font-weight:800}
 .balance-scale:not([data-state="level"]) figcaption{background:#fff0c8;color:#704513}
 .controls button[hidden]{display:none}
+
+.average-graph{display:flex;justify-content:center;gap:clamp(.4rem,5vw,2rem);padding:1rem .3rem;background:#eef7ea;border-radius:1rem}
+.average-column{flex:0 1 5.5rem;min-width:0;text-align:center;font-weight:700}
+.average-stack{height:9rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.2rem;margin-bottom:.3rem;border-bottom:3px solid #397260}
+.average-dot{width:.75rem;height:.75rem;border-radius:50%;background:#25806b;border:1px solid #1f5649}

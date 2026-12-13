@@ -1,4 +1,4 @@
-import { animalCases, balanceCases, geometryCases, angleCases, orderCases } from '../fixtures/answers.js';
+import { animalCases, balanceCases, geometryCases, angleCases, orderCases, averageCases } from '../fixtures/answers.js';
 import { test, expect } from '@playwright/test';
 
 test.describe.configure({mode:'parallel'});
@@ -14,6 +14,8 @@ const lessons = [
   ['angles', angleCases, (page, value, stays) =>
     solveNumber(page, '答え（度）', value, '角の合計', stays)],
   ['balance', balanceCases, solveBalance],
+  ['average', averageCases, (page, [unit,value], stays) =>
+    solveNumber(page, '答え（'+unit+'）', value, /ぜんぶ足して|平均とデータ|平均 × データ|グループの合計/, stays)],
 ];
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -207,4 +209,20 @@ test.describe('動きを減らす設定', () => {
     await expectCompact(badge);
     await expect(button(page,'次の問題へ →')).toBeVisible();
   });
+});
+
+test('平均：トップから見本でおはじきをならし、練習へ', async ({ page }) => {
+  await page.goto('#');
+  await page.getByRole('link').filter({has:page.getByRole('heading',{name:'平均',exact:true})}).tap();
+  await page.getByRole('link',{name:'いっしょに解く →',exact:true}).tap();
+  const visual=page.getByRole('img',{name:/お皿のおはじき/});
+  await expect(visual).toHaveAccessibleName(/2こ、4こ、9こ/);
+  const move=button(page,'多いお皿から少ないお皿へ1こ移す');
+  for(const values of ['3こ、4こ、8こ','4こ、4こ、7こ','5こ、4こ、6こ','5こ、5こ、5こ']){
+    await move.tap();
+    await expect(visual).toHaveAccessibleName('お皿のおはじき：'+values);
+  }
+  await expect(page.getByRole('status')).toContainText('15 ÷ 3 = 5');
+  await page.getByRole('link',{name:'じぶんで挑戦する →',exact:true}).tap();
+  await expect(counter(page,1,25)).toBeVisible();
 });
