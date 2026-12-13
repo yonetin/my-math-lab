@@ -47,6 +47,9 @@ export function meter(current, total, name = 'ステップ') {
 }
 export function makeApp(root, lessons) {
   const routes = new Map(lessons.map(lesson => [lesson.id, lesson]));
+  const stages = new Map(lessons.map((lesson,i)=>[lesson.id,String(i+1).padStart(2,'0')]));
+  const symbols={tsurukame:'🐢',order:'×',geometry:'▲',angles:'∠',balance:'□',average:'≋'};
+  const stageNo=id=>'STAGE '+stages.get(id);
   let rendered = false;
   return {
     render(path = '') {
@@ -57,15 +60,25 @@ export function makeApp(root, lessons) {
         root.append(link('← 単元一覧へ', '#', 'back'));
         historyView(root, lessons, {element,titleBlock});
       } else if (!lesson) {
-        root.append(titleBlock('ひらめきの研究室', '図を動かして、算数のなぞをとこう。', '計算の前に、まずさわってみよう。どうしてそうなるか、きっと見えてくるよ。'));
+        const lobby=titleBlock('MATH LAB / 算数ラボ', '算数のステージを選ぼう！', '見本でさわって、問題でうでだめし。');
+        lobby.classList.add('lobby');
+        lobby.querySelector('h1').replaceChildren(element('span','','算数のステージを'),element('span','','選ぼう！'));
+        const mark=element('span','lobby-mark','✦');mark.setAttribute('aria-hidden','true');
+        const facts=element('div','lobby-meta');
+        facts.append(element('span','','全 '+lessons.length+' ステージ'),element('span','','各 25 問'));
+        lobby.append(mark,facts);
+        const heading=element('div','world-title');
+        heading.append(element('h2','','どこから遊ぶ？'),element('span','','STAGE SELECT'));
+        root.append(lobby,heading);
         const grid = element('section', 'lesson-grid');
         grid.setAttribute('aria-label', '単元一覧');
         for (const entry of lessons) {
           const card = link('', '#' + entry.id, 'lesson-card');
-          const art = element('span', 'lesson-icon', entry.icon ?? '✦');
+          card.dataset.stage=entry.id;
+          const art = element('span', 'lesson-icon', symbols[entry.id] ?? entry.icon ?? '✦');
           art.setAttribute('aria-hidden', 'true');
           const copy = element('div');
-          copy.append(element('p', 'kicker', 'レッスン'), element('h2', '', entry.title), element('p', '', entry.description));
+          copy.append(element('p', 'kicker', stageNo(entry.id)), element('h2', '', entry.title), element('p', '', entry.description));
           const arrow = element('span', 'arrow', '→'); arrow.setAttribute('aria-hidden', 'true');
           card.append(art, copy, arrow);
           grid.append(card);
@@ -75,11 +88,11 @@ export function makeApp(root, lessons) {
         root.append(link('← 単元トップへ', '#' + lesson.id, 'back'));
         lesson.mount(root, mode, { element, action, link, titleBlock, meter });
       } else {
-        root.append(link('← 単元一覧へ', '#', 'back'),titleBlock('レッスン', lesson.title, lesson.goal));
+        root.append(link('← 単元一覧へ', '#', 'back'),titleBlock(stageNo(id), lesson.title, lesson.goal));
         const grid = element('nav', 'mode-grid');
         grid.setAttribute('aria-label', '学び方');
         grid.append(link('いっしょに解く →', '#' + id + '/learn', 'btn primary'),link('じぶんで挑戦 →', '#' + id + '/practice', 'btn'));
-        root.append(grid);
+        root.append(grid,element('p','panel stage-follow','はじめてなら「いっしょに解く」。自信があったら、25問にすぐ挑戦できるよ。'));
       }
       if (rendered) {
         const h = root.querySelector('h1');
