@@ -1,4 +1,5 @@
 import { historyView } from './history.js';
+import { clearLabel, practiceStart, problemCount, ranks, readProgress, recentUnit } from './progress.js';
 
 export function element(tag, className, content) {
   const el = document.createElement(tag);
@@ -30,10 +31,9 @@ export function meter(current, total, name = 'ステップ') {
   if (total > 10) {
     const bar = element('progress','practice-progress');
     bar.max = total; bar.value = current;
-    bar.setAttribute('aria-label','練習の進みぐあい');
+    bar.setAttribute('aria-label','問題の位置');
     box.append(bar);
     if(name==='問題'&&total===25){
-      const ranks=['ウォームアップ','基本','標準','応用','チャレンジ'];
       box.append(element('span','difficulty',ranks[Math.min(4,Math.floor((current-1)/5))]));
     }
     return box;
@@ -54,7 +54,7 @@ export function makeApp(root, lessons) {
   return {
     render(path = '') {
       root.replaceChildren();
-      const [id, mode] = path.split('/');
+      const [id, mode, requested] = path.split('/');
       const lesson = routes.get(id);
       if (id === 'history') {
         root.append(link('← 単元一覧へ', '#', 'back'));
@@ -69,7 +69,19 @@ export function makeApp(root, lessons) {
         lobby.append(mark,facts);
         const heading=element('div','world-title');
         heading.append(element('h2','','どこから遊ぶ？'),element('span','','STAGE SELECT'));
-        root.append(lobby,heading);
+        root.append(lobby);
+        const recent = routes.get(recentUnit());
+        if (recent) {
+          const state=readProgress(recent.id,problemCount(recent));
+          if (state.next !== null) {
+            const resume=element('section','study-resume');
+            const title='つづきから：'+recent.title+' 第'+state.next+'問';
+            resume.append(link(title,'#'+recent.id+'/practice','btn primary'),
+              element('p','study-count',clearLabel(state.cleared.length,problemCount(recent))));
+            root.append(resume);
+          }
+        }
+        root.append(heading);
         const grid = element('section', 'lesson-grid');
         grid.setAttribute('aria-label', '単元一覧');
         for (const entry of lessons) {
@@ -79,20 +91,64 @@ export function makeApp(root, lessons) {
           art.setAttribute('aria-hidden', 'true');
           const copy = element('div');
           copy.append(element('p', 'kicker', stageNo(entry.id)), element('h2', '', entry.title), element('p', '', entry.description));
+          const total=problemCount(entry);
+          const progress=readProgress(entry.id,total);
+          const count=progress.cleared.length;
+          const state=count===total?'クリア！':count||progress.next!==null?'攻略中':'未プレイ';
+          copy.append(element('p','study-count',state+' · '+clearLabel(count,total)));
           const arrow = element('span', 'arrow', '→'); arrow.setAttribute('aria-hidden', 'true');
           card.append(art, copy, arrow);
           grid.append(card);
         }
         root.append(grid);
+      } else if (mode === 'questions') {
+        const total=problemCount(lesson);
+        const state=readProgress(id,total);
+        const list=element('nav','question-picker');
+        list.setAttribute('aria-label','問題一覧');
+        for (let start=1;start<=total;start+=5) {
+          const end=Math.min(start+4,total);
+          const group=element('section','panel question-group');
+          group.append(element('h2','',ranks[(start-1)/5]+'（'+start+'〜'+end+'問）'));
+          const cells=element('div','question-grid');
+          for (let n=start;n<=end;n++) {
+            const cleared=state.cleared.includes(n);
+            const cell=link('', '#'+id+'/practice/'+n, 'btn question-cell');
+            cell.setAttribute('aria-label','第'+n+'問 '+(cleared?'クリア済み':'未クリア'));
+            if(cleared)cell.classList.add('is-cleared');
+            cell.append(element('span','',n),element('span','question-tick',cleared?'✓':''));
+            cells.append(cell);
+          }
+          group.append(cells);
+          list.append(group);
+        }
+        root.append(link('← 単元トップへ','#'+id,'back'),
+          titleBlock(stageNo(id),lesson.title+'の問題を選ぶ','好きな問題から始められるよ。✓ はクリアした問題。'),
+          element('p','study-count',clearLabel(state.cleared.length,total)),list);
       } else if (mode === 'learn' || mode === 'practice') {
         root.append(link('← 単元トップへ', '#' + lesson.id, 'back'));
-        lesson.mount(root, mode, { element, action, link, titleBlock, meter });
+        let start=1;
+        if(mode==='practice') {
+          const total=problemCount(lesson);
+          start=practiceStart(readProgress(id,total),total,requested);
+          if(requested!==undefined && window.location.hash==='#'+path) {
+            window.history.replaceState(window.history.state,'','#'+id+'/practice');
+          }
+          root.append(link('問題を選ぶ','#'+id+'/questions','practice-picker-link'));
+        }
+        lesson.mount(root, mode, { element, action, link, titleBlock, meter, start });
       } else {
         root.append(link('← 単元一覧へ', '#', 'back'),titleBlock(stageNo(id), lesson.title, lesson.goal));
         const grid = element('nav', 'mode-grid');
         grid.setAttribute('aria-label', '学び方');
-        grid.append(link('いっしょに解く →', '#' + id + '/learn', 'btn primary'),link('じぶんで挑戦 →', '#' + id + '/practice', 'btn'));
-        root.append(grid,element('p','panel stage-follow','はじめてなら「いっしょに解く」。自信があったら、25問にすぐ挑戦できるよ。'));
+        const total=problemCount(lesson);
+        const state=readProgress(id,total);
+        const start=state.next ?? 1;
+        grid.append(link('いっしょに解く →','#'+id+'/learn','btn'),
+          link(state.next!==null?'第'+start+'問のつづきから →':'第1問から挑戦 →','#'+id+'/practice','btn primary'),
+          link('問題を選ぶ','#'+id+'/questions','btn'));
+        root.append(element('p','study-count',clearLabel(state.cleared.length,total)),grid,
+          element('p','panel stage-follow','はじめてなら「いっしょに解く」。好きな問題を選んで始めてもいいよ。'));
       }
       if (rendered) {
         const h = root.querySelector('h1');

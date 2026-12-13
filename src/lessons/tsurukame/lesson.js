@@ -1,6 +1,7 @@
 import { example, exercises, state, step, grade } from './model.js';
 
-import { saveHistory } from '../../app/history.js';
+import { practiceRun } from '../../app/practice.js';
+import { clearLabel } from '../../app/progress.js';
 import { celebrateCorrect } from '../average/celebrate.js';
 
 const art = {
@@ -97,11 +98,12 @@ function practice(root, ui) {
   const {element:e,action,link,titleBlock,meter} = ui;
   root.append(titleBlock('じぶんで挑戦','足あとクイズ','まちがえても大丈夫。数がどこで合わないか、さがしてみよう。'));
   const slot = e('section','panel'); root.append(slot);
-  let index = 0, first = 0;
+  const run=practiceRun('tsurukame',exercises.length,ui.start);
   function show(focus = false) {
-    slot.replaceChildren(meter(index+1,exercises.length,'問題'));
-    const p = exercises[index];
-    let wrong = false, solved = false, saved = false;
+    const count=e('p','study-count',clearLabel(run.enter(),exercises.length));
+    slot.replaceChildren(meter(run.index+1,exercises.length,'問題'),count);
+    const p = exercises[run.index];
+    let wrong = false, solved = false;
     const heading = e('h2','',question(p)); heading.tabIndex = -1;
     slot.append(heading);
     if (focus) heading.focus();
@@ -142,13 +144,9 @@ function practice(root, ui) {
       if (hintText.children.length === problemHints.length) more.hidden = true;
     },'btn quiet');
     more.setAttribute('aria-controls',hintText.id);
-    const next = action(index+1 < exercises.length ? '次の問題へ →' : '結果を見る →', () => {
-      if (++index < exercises.length) show(true);
-      else {
-        const done = e('h2','',exercises.length+'問クリア！'); done.tabIndex=-1;
-        slot.replaceChildren(done,e('p','','動物の数と足の数、両方をたしかめられたね。'),e('p','', saved?'このブラウザにきろくを保存したよ。':'このブラウザではきろくを保存できなかったよ。'),link('学習のきろくを見る','#history','btn'),action('もう一度とく',()=>{index=0;first=0;show(true);},'btn primary'),link('解き方を見なおす','#tsurukame/learn','btn'));
-        done.focus();
-      }
+    const next = action(run.last ? '結果を見る →' : '次の問題へ →', () => {
+      if(!run.last){run.advance();show(true);return;}
+      run.result(slot,ui,()=>{run.restart();show(true);});
     },'btn primary');
     next.hidden = true;
     slot.append(feedback,next,more,hintText);
@@ -160,8 +158,8 @@ function practice(root, ui) {
       if (g.kind==='input') { feedback.textContent='つるとかめの両方に、0から99までの数字を入れてね。'; return; }
       const counted = '動物 ' + g.count + 'ひき、足 ' + g.feet + '本。';
       if (g.kind==='correct') {
-        solved=true; if(!wrong)first++;
-        if(index+1===exercises.length)saved=saveHistory('tsurukame',exercises.length,first);
+        solved=true;
+        count.textContent=clearLabel(run.clear(!wrong),exercises.length);
         feedback.textContent=counted+' 両方ぴったり！';
         const victory=e('div','tsurukame-victory');
         slot.insertBefore(victory,next);

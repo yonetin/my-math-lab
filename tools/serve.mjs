@@ -12,7 +12,7 @@ http.createServer(async (req,res) => {
     // Mount the exact same files below a repository-like prefix for Pages checks.
     if (url.startsWith('/my-math-lab/')) url = url.slice('/my-math-lab'.length);
     if (url === '/') url = '/index.html';
-    if (!['/index.html','/style.css'].includes(url) && !/^\/(src|test)\//.test(url)) { res.writeHead(404).end('Not found'); return; }
+    if (!['/index.html','/style.css','/arcade.css'].includes(url) && !/^\/(src|test)\//.test(url)) { res.writeHead(404).end('Not found'); return; }
     const file = path.resolve(root, '.'+url);
     const rel = path.relative(root, file);
     const type = mime[path.extname(file)];

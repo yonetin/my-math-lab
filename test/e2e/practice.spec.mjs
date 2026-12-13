@@ -137,7 +137,7 @@ for (const [id, questions, solve] of lessons) {
   test(id + '：全問で誤答から訂正し、最後まで進める', async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto('#' + id + '/practice');
-    await expect(page.getByRole('progressbar',{name:'練習の進みぐあい'})).toBeVisible();
+    await expect(page.getByRole('progressbar',{name:'問題の位置'})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const total = questions.length;
     for (const [i, problem] of questions.entries()) {
@@ -230,4 +230,69 @@ test('平均：幅320の動きを減らす設定でもPERFECTと式を表示', a
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await button(page,'次の問題へ →').tap();
   await expect(victory).toBeHidden();
+});
+for (const [id, questions, solve] of lessons) {
+  test(id + '：15問目から始めても、クリアは別に数える', async ({ page, browser }) => {
+    if(id==='average')await page.setViewportSize({width:320,height:667});
+    const choose = page.getByRole('link',{name:'問題を選ぶ',exact:true});
+    const q = (n, status='未クリア') => page.getByRole('link',{name:`第${n}問 ${status}`,exact:true});
+    const cleared = count => page.getByText(`クリア：${count}/25問`,{exact:true});
+    await page.goto('#'+id);
+    await expect(cleared(0)).toBeVisible();
+    await choose.tap();
+    await expect(page.getByRole('navigation',{name:'問題一覧'}).getByRole('link')).toHaveCount(25);
+    await expect(page.getByRole('heading',{name:'標準（11〜15問）',exact:true})).toBeVisible();
+    await expect(q(15)).toHaveCSS('display','grid');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await q(15).tap();
+    await expect(counter(page,15,25)).toBeVisible();
+    const stillZero = async () => {
+      await expect(cleared(0)).toBeVisible();
+      await expect(button(page,'次の問題へ →')).toBeHidden();
+      await expect(page.getByText('PERFECT!',{exact:true})).toBeHidden();
+    };
+    await solve(page,questions[14],stillZero);
+    await expect(cleared(1)).toBeVisible();
+    await button(page,'次の問題へ →').tap();
+    await expect(counter(page,16,25)).toBeVisible();
+    await page.reload();
+    await expect(counter(page,16,25)).toBeVisible();
+    await page.goto('#');
+    const resume = page.getByRole('link',{name:/^つづきから：.+ 第16問$/});
+    await expect(resume).toBeVisible();
+    await resume.tap();
+    await expect(counter(page,16,25)).toBeVisible();
+    await choose.tap();
+    await expect(q(1)).toBeVisible();
+    await expect(q(14)).toBeVisible();
+    await expect(q(16)).toBeVisible();
+    await expect(page.getByRole('link',{name:/^第\d+問 クリア済み$/})).toHaveCount(1);
+    await q(15,'クリア済み').tap();
+    await solve(page,questions[14],async()=>{await expect(cleared(1)).toBeVisible();});
+    await expect(cleared(1)).toBeVisible();
+    const other = id==='average'?'order':'average';
+    await page.goto('#'+other);
+    await expect(cleared(0)).toBeVisible();
+    const fresh = await browser.newContext();
+    try {
+      const freshPage = await fresh.newPage();
+      await freshPage.goto(new URL('#'+id,page.url()).href);
+      await expect(freshPage.getByText('クリア：0/25問',{exact:true})).toBeVisible();
+      await expect(freshPage.getByRole('link',{name:/つづきから/})).toBeHidden();
+    } finally { await fresh.close(); }
+  });
+}
+
+test('25問目だけ解いても全問クリアや完走履歴にはならない', async ({page})=>{
+  await page.goto('#average/practice/25');
+  await expect(counter(page,25,25)).toBeVisible();
+  await solveNumber(page,'答え（'+averageCases[24][0]+'）',averageCases[24][1],
+    /ぜんぶ足して|平均とデータ|平均 × データ|グループの合計/,async()=>{});
+  await button(page,'結果を見る →').tap();
+  await expect(page.getByRole('heading',{name:'1問クリア！',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'25問クリア！',exact:true})).toBeHidden();
+  await page.goto('#history');
+  await expect(page.locator('.history-entry')).toHaveCount(0);
+  await page.goto('#average/practice/999');
+  await expect(counter(page,1,25)).toBeVisible();
 });
