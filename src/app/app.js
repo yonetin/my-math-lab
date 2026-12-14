@@ -48,7 +48,7 @@ export function meter(current, total, name = 'ステップ') {
 export function makeApp(root, lessons) {
   const routes = new Map(lessons.map(lesson => [lesson.id, lesson]));
   const stages = new Map(lessons.map((lesson,i)=>[lesson.id,String(i+1).padStart(2,'0')]));
-  const symbols={tsurukame:'🐢',order:'×',geometry:'▲',angles:'∠',balance:'□',average:'≋'};
+  const symbols={tsurukame:'🐢',order:'×',geometry:'▲',angles:'∠',balance:'□',average:'≋',fractions:'½'};
   const stageNo=id=>'STAGE '+stages.get(id);
   let rendered = false;
   return {
@@ -65,7 +65,7 @@ export function makeApp(root, lessons) {
         lobby.querySelector('h1').replaceChildren(element('span','','算数のステージを'),element('span','','選ぼう！'));
         const mark=element('span','lobby-mark','✦');mark.setAttribute('aria-hidden','true');
         const facts=element('div','lobby-meta');
-        facts.append(element('span','','全 '+lessons.length+' ステージ'),element('span','','各 25 問'));
+        facts.append(element('span','','全 '+lessons.length+' ステージ'),element('span','','全 '+lessons.reduce((sum,entry)=>sum+problemCount(entry),0)+' 問'));
         lobby.append(mark,facts);
         const heading=element('div','world-title');
         heading.append(element('h2','','どこから遊ぶ？'),element('span','','STAGE SELECT'));

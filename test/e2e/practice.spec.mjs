@@ -1,4 +1,4 @@
-import { animalCases, balanceCases, geometryCases, angleCases, orderCases, averageCases } from '../fixtures/answers.js';
+import { animalCases, balanceCases, geometryCases, angleCases, orderCases, averageCases, fractionCases } from '../fixtures/answers.js';
 import { test, expect } from '@playwright/test';
 
 test.describe.configure({mode:'parallel'});
@@ -16,6 +16,7 @@ const lessons = [
   ['balance', balanceCases, solveBalance],
   ['average', averageCases, (page, [unit,value], stays) =>
     solveNumber(page, '答え（'+unit+'）', value, /ぜんぶ足して|平均とデータ|平均 × データ|グループの合計/, stays)],
+  ['fractions', fractionCases, solveFraction],
 ];
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -144,6 +145,62 @@ async function solveBalance(page, [boxes, loose, answer], stays) {
   await solveNumber(page, '箱1つの中は 何こ？', answer, '組に分けてみよう', stays);
 }
 
+async function solveFraction(page,value,stays){
+  const choices=page.getByRole('group',{name:'答えの選択肢'});
+  const note=page.locator('.practice-body > p.feedback');
+  const hint=button(page,'ヒントを見る');
+  const answer=choices.getByRole('button',{name:value,exact:true});
+  const other=choices.getByRole('button').filter({hasNotText:new RegExp('^'+value+'$')}).first();
+  await expect(note).toBeEmpty();
+  await other.tap();
+  await expect(note).not.toBeEmpty();
+  await expect(note).not.toContainText('ぴったり');
+  await stays();
+  await answer.tap();
+  await expect(note).toHaveText('ぴったり！ '+value);
+  await expect(hint).toBeHidden();
+  await expect(page.locator('.fraction-explanation')).toContainText(value);
+}
+
+test('幅320px：帯分数の見本→15問の一覧、ヒントと解説の表示順',async({page})=>{
+  await page.setViewportSize({width:320,height:667});
+  await page.goto('#');
+  const card=page.getByRole('link').filter({has:page.getByRole('heading',{name:'帯分数',exact:true})});
+  await expect(card).toContainText('0/15問');
+  await card.tap();
+  await page.getByRole('link',{name:'いっしょに解く →',exact:true}).tap();
+  await expect(page.getByRole('heading',{name:'1と 1/2 を見てみよう',exact:true})).toBeVisible();
+  await button(page,'次の見本へ →').tap();
+  await expect(page.getByRole('heading',{name:'半分が何切れある？',exact:true})).toBeVisible();
+  await button(page,'次の見本へ →').tap();
+  await expect(page.getByRole('heading',{name:'3/2 を帯分数に戻そう',exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'じぶんで挑戦する →',exact:true}).tap();
+  await expect(counter(page,1,15)).toBeVisible();
+  await page.getByRole('link',{name:'問題を選ぶ',exact:true}).tap();
+  await expect(page.getByRole('navigation',{name:'問題一覧'}).getByRole('link')).toHaveCount(15);
+  await page.getByRole('link',{name:'第10問 未クリア',exact:true}).tap();
+  const choices=page.getByRole('group',{name:'答えの選択肢'});
+  const hint=button(page,'ヒントを見る');
+  const note=page.locator('.practice-body > p.feedback');
+  const detail=page.locator('.fraction-explanation');
+  const box=await choices.boundingBox();
+  expect((await hint.boundingBox()).y).toBeGreaterThanOrEqual(box.y+box.height-.5);
+  await expect(note).toBeEmpty();
+  await expect(detail).toBeHidden();
+  await hint.tap();
+  await expect(note).toContainText('5等分');
+  const hb=await hint.boundingBox();
+  expect((await note.boundingBox()).y).toBeGreaterThanOrEqual(hb.y+hb.height-.5);
+  await expect(detail).toBeHidden();
+  await choices.getByRole('button',{name:'12/5',exact:true}).tap();
+  await expect(detail).toContainText('10切れ');
+  await button(page,'次の問題へ →').tap();
+  await expect(counter(page,11,15)).toBeVisible();
+  await expect(note).toBeEmpty();
+  await expect(detail).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('単元一覧とE2Eの対象が一致する', async ({ page }) => {
   await page.goto('#');
   const cards = page.getByRole('region', { name: '単元一覧' }).getByRole('link');
@@ -263,6 +320,7 @@ test('平均：幅320の動きを減らす設定でもPERFECTと式を表示', a
   await expect(victory).toBeHidden();
 });
 for (const [id, questions, solve] of lessons) {
+  if(questions.length<25)continue;
   test(id + '：15問目から始めても、クリアは別に数える', async ({ page, browser }) => {
     if(id==='average')await page.setViewportSize({width:320,height:667});
     const choose = page.getByRole('link',{name:'問題を選ぶ',exact:true});
@@ -328,7 +386,7 @@ test('25問目だけ解いても全問クリアや完走履歴にはならない
   await expect(counter(page,1,25)).toBeVisible();
 });
 
-test('効果音は初期オフ。オンなら全6単元の正解だけで二音鳴り、設定が残る',async({page})=>{
+test('効果音は初期オフ。オンなら全7単元の正解だけで二音鳴り、設定が残る',async({page})=>{
   await page.setViewportSize({width:320,height:667});
   await page.addInitScript(()=>{
     globalThis.__soundNotes=[];
@@ -394,7 +452,7 @@ test('実ブラウザの音声エンジンで短い波形を合成できる',asy
 test('メダル棚：旧形式の完走履歴を残し、1年版のキーは読み込まない',async({page:p})=>{
   await p.setViewportSize({width:320,height:667});
   await p.goto('#history');
-  await expect(p.getByText('メダル 0 / 6',{exact:true})).toBeVisible();
+  await expect(p.getByText('メダル 0 / 7',{exact:true})).toBeVisible();
   const old=[
     {id:'average',total:25,firstTry:4,at:'2024-01-03T10:15:00Z'},
     {id:'tsurukame',total:25,firstTry:9,at:'2024-01-02T10:15:00Z'},
@@ -406,7 +464,7 @@ test('メダル棚：旧形式の完走履歴を残し、1年版のキーは読�
     localStorage.setItem('my-math-lab.progress.v1',JSON.stringify({recent:'order',units:{order:{next:null,cleared:Array.from({length:25},(_,i)=>i+1)},balance:{next:2,cleared:[1]}}}));
   },old);
   await p.reload();
-  await expect(p.getByText('メダル 3 / 6',{exact:true})).toBeVisible();
+  await expect(p.getByText('メダル 3 / 7',{exact:true})).toBeVisible();
   await expect(p.locator('.medal-card.is-earned h3')).toHaveText(['つるかめ算','計算の順番','平均']);
   await expect(p.locator('.history-entry strong')).toHaveText(['平均','つるかめ算','平均']);
   await expect(p.locator('.history-entry time').first()).toHaveAttribute('datetime',old[0].at);

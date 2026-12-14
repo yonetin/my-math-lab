@@ -139,3 +139,15 @@ body{background:linear-gradient(180deg,#dfe6ff 0,#f1f3ff 13rem,#f7f8ff 27rem);co
 .medal-card[data-stage="balance"]{--gem:#f2b058;--pale:#fff0cf}
 .medal-card[data-stage="average"]{--gem:#e178b3;--pale:#ffe3f0}
 .medal-card[data-stage="tsurukame"]{--gem:#71bf95;--pale:#e1fae9}
+
+/* The short fractions stage keeps the existing answer, hint, and result order. */
+.lesson-card[data-stage="fractions"]{--accent:#248471;--chip:#ddf3ea}
+.medal-card[data-stage="fractions"]{--gem:#62bfa3;--pale:#def7eb}
+.fraction-choices{display:flex;flex-wrap:wrap;gap:.5rem;margin:.65rem 0}
+.fraction-choices .btn{flex:1 1 5.25rem;min-height:48px;font-size:1.05rem;white-space:nowrap}
+.fraction-bars{display:flex;flex-wrap:wrap;gap:.6rem;margin:.7rem 0}
+.fraction-bar{display:grid;width:7rem;min-height:2.4rem;border:2px solid #376559;border-radius:.55rem;overflow:hidden}
+.fraction-bar span{display:grid;place-items:center;border-right:1px solid #376559;background:#fff;color:#17382d;font-weight:750}
+.fraction-bar span:last-child{border-right:0}
+.fraction-bar span.filled{background:#c5f0dd}
+.fraction-explanation{border-left:3px solid #39816d;background:#eef9f4;padding:.5rem .7rem;line-height:1.55}

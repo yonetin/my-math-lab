@@ -1,4 +1,4 @@
-import { animalCases, balanceCases, geometryCases, angleCases, orderCases, averageCases } from './fixtures/answers.js';
+import { animalCases, balanceCases, geometryCases, angleCases, orderCases, averageCases, fractionCases } from './fixtures/answers.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lessons } from '../src/lessons/registry.js';
@@ -9,12 +9,13 @@ import { problems as angleProblems,answer as angleAnswer,angleSum } from '../src
 import { triangles,area,answer as areaAnswer,points } from '../src/lessons/geometry/model.js';
 import { readHistory,saveHistory } from '../src/app/history.js';
 
+import { problems as fractionProblems, problemInfo } from '../src/lessons/fractions/model.js';
 import { problems as averageProblems, answer as averageAnswer, levelOne } from '../src/lessons/average/model.js';
 import { readDecimal, readWhole } from '../src/app/practice.js';
 
-test('six lessons, twenty-five original practice problems each',()=>{
-  assert.equal(lessons.length,6);
-  assert.deepEqual(lessons.map(x=>(x.problems??x.exercises).length),[25,25,25,25,25,25]);
+test('seven lessons: six with 25 exercises and fractions with 15',()=>{
+  assert.equal(lessons.length,7);
+  assert.deepEqual(lessons.map(x=>(x.problems??x.exercises).length),[25,25,25,25,25,25,15]);
 });
 test('order: parentheses, precedence, and ties go left to right',()=>{
   assert.deepEqual(examples.map(solve),[14,8,20]);
@@ -58,11 +59,20 @@ test('balance: the heavier pan moves down and equal pans stay level',()=>{
 });
 
 test('every exercise has an independent oracle and no repeated problem data',()=>{
-  const fixtures=[animalCases,orderCases,geometryCases,angleCases,balanceCases,averageCases];
+  const fixtures=[animalCases,orderCases,geometryCases,angleCases,balanceCases,averageCases,fractionCases];
   for(const [i,lesson] of lessons.entries()){
     const items=lesson.problems??lesson.exercises;
     assert.equal(fixtures[i].length,items.length,lesson.id);
     assert.equal(new Set(items.map(x=>JSON.stringify(x))).size,items.length,lesson.id);
+  }
+});
+
+test('fractions: all 15 answers are independent and each option set is unique',()=>{
+  assert.deepEqual(fractionProblems.map((row,i)=>problemInfo(row,i).correct),fractionCases);
+  for(const [i,row] of fractionProblems.entries()){
+    const info=problemInfo(row,i);
+    assert.equal(new Set(info.choices).size,3);
+    assert.equal(info.choices.filter(x=>x===fractionCases[i]).length,1);
   }
 });
 
