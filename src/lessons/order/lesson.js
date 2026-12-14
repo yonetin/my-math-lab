@@ -3,6 +3,15 @@ import { showPractice,numberAnswer } from '../../app/practice.js';
 function board(host,source,ui,hooks,calculate=false){
   const {element:e,action}=ui;
   host.append(e('h2','','どこから計算する？'));
+  const rule=()=>{
+    const first=nextOp(tokens);
+    const op=tokens[first.i];
+    let depth=0;
+    for(const t of tokens.slice(0,first.i))depth+=t==='('?1:t===')'?-1:0;
+    const kind=op==='×'||op==='÷'?'かけ算・わり算が先。':'たし算・ひき算だけなら、左から。';
+    return (depth?'かっこの中が先。かっこが重なったら一番内側を見よう。':'')+
+      (depth?'内側では、':'')+kind+' 同じ強さの計算が並んだら、その中の左から。';
+  };
   const live=e('div');live.setAttribute('aria-live','polite');
   const expr=e('div','math-expression'), feedback=e('p','feedback'), controls=e('div','controls');
   const compute=e('div','order-calculation');
@@ -15,8 +24,7 @@ function board(host,source,ui,hooks,calculate=false){
       const next=reduceAt(tokens,op.i);
       if(!next){
         hooks.wrong();
-        feedback.textContent=tokens.includes('(')?'かっこの中で、先に計算できる場所を見てみよう。':
-          'かけ算・わり算が先。同じ強さの記号なら左からだよ。';return;
+        feedback.textContent=rule();return;
       }
       const advance=()=>{feedback.textContent=op.label+' を計算したよ。';tokens=next;draw(true);};
       if(calculate){
@@ -27,7 +35,7 @@ function board(host,source,ui,hooks,calculate=false){
         compute.querySelector('input')?.focus();
       }else advance();
     }));
-    controls.append(action('ヒント',()=>{feedback.textContent='次は「'+nextOp(tokens).label+'」を計算してみよう。';},'btn quiet'));
+    controls.append(action('ヒント',()=>{feedback.textContent=rule();},'btn quiet'));
     if(focus)controls.querySelector('button')?.focus();
   }
   draw();
@@ -37,7 +45,7 @@ export const order={id:'order',title:'計算の順番',icon:'✕',description:'�
   mount(root,mode,ui){
     if(mode==='practice'){showPractice(root,this,ui,(h,p,k)=>{if(problems.indexOf(p)>=3)h.append(easyNote(ui));board(h,p,ui,k,problems.indexOf(p)>=3);});return;}
     const {element:e,action,link,titleBlock}=ui;
-    root.append(titleBlock('いっしょに解く',this.title,'式を一手ずつ短くしよう。'));
+    root.append(titleBlock('いっしょに解く',this.title,'かっこ → かけ算・わり算 → たし算・ひき算。同じ強さなら左から。計算した部分を答えに置きかえて、残りの式を見るよ。'));
     const panel=e('section','panel');root.append(panel);
     let i=0;function show(){
       panel.replaceChildren(e('p','kicker','見本 '+(i+1)+' / '+examples.length));

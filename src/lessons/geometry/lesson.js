@@ -55,24 +55,25 @@ function problem(host,p,ui,hooks){
   if(unknown)host.append(e('p','explain','三角形の面積は '+area(p)+' cm²。点線と底辺を見てみよう。'));
   const diagram=e('div','shape-wrap');diagram.append(figure(p,{mask:true}));host.append(diagram);
   const note=e('p','feedback');note.setAttribute('role','status');
+  const heightGuide='斜めの辺ではなく、底辺（またはその延長）と直角に交わる赤い点線が高さ。';
   const tips={
     'height':'三角形2枚分の面積にして、分かっている底辺の長さで割ってみよう。',
     'base':'三角形2枚分の面積にして、分かっている高さで割ってみよう。',
     'split-base':(p.parts?'底辺は'+p.parts[0]+' cmと'+p.parts[1]+' cmを合わせた長さ。高さは赤い点線だよ。':'底辺と高さを確認しよう。'),
     'area':'同じ三角形2枚で平行四辺形。底辺 × 高さ の半分だよ。'
   };
-  host.append(action('ヒントを見る',()=>{diagram.replaceChildren(figure(p,{copy:true,mask:true}));note.textContent=tips[p.type];},'btn quiet'),note);
   numberAnswer(host,ui,unknown?'答え（cm）':'答え（cm²）',answer(p),unknown?'同じ三角形を2枚にした面積と、分かっている長さを使ってみよう。':'底辺とそれに直角な高さを探して、1枚分の面積を出そう。',{wrong:hooks.wrong,done(){
     host.append(e('p','formula',unknown?area(p)+' × 2 ÷ '+(p.type==='height'?p.base:p.height)+' = '+answer(p)+' cm':
       (p.parts?('('+p.parts.join(' + ')+')'):String(p.base))+' × '+p.height+' ÷ 2 = '+answer(p)+' cm²'));
     hooks.done();
   }});
+  host.append(action('ヒントを見る',()=>{diagram.replaceChildren(figure(p,{copy:true,mask:true}));note.textContent=heightGuide+' '+tips[p.type];note.scrollIntoView({block:'nearest'});},'btn quiet'),note);
 }
 export const geometry={id:'geometry',title:'図形を動かす・三角形の面積',icon:'△',description:'切って、合わせて、「÷2」の理由を見つけよう。',goal:'図形を動かしても面積が変わらないことを使おう。',problems:triangles,
   mount(root,mode,ui){
     if(mode==='practice'){showPractice(root,this,ui,(h,p,k)=>problem(h,p,ui,k));return;}
     const {element:e,titleBlock,action,link,meter}=ui;
-    root.append(titleBlock('いっしょに解く',this.title,'同じ三角形が2枚あると、どんな形になるかな？'));
+    root.append(titleBlock('いっしょに解く',this.title,'斜めの辺と高さは別。底辺に直角な線を探してから、同じ三角形を2枚合わせてみよう。'));
     const panel=e('section','panel');root.append(panel);
     const p={base:8,height:4,offset:3}, rect={base:8,height:4,offset:0};
     let i=0, showHeight=false;
@@ -81,7 +82,7 @@ export const geometry={id:'geometry',title:'図形を動かす・三角形の面
         '長方形をななめに切ると、同じ三角形が2枚できるよ。',
         '傾いた三角形も、同じ形をコピーして半回転させると、ぴったり合うよ。',
         'できた平行四辺形の面積は、底辺 × 高さ。色が違う2枚は同じ大きさ。',
-        '底辺に直角な長さを使うから、三角形の高さは4 cmだよ。'
+        '底辺に直角な長さが高さ。三角形の外に出るときは、底辺を延ばして直角になるところまで測るよ。'
       ];
       panel.replaceChildren(meter(i+1,4),e('h2','',hints[i]),figure(i===0?rect:p,{outline:i===0,copy:i===0||i>=2,height:i>=3||showHeight,animate:i===2&&!showHeight}));
       if(i===2){

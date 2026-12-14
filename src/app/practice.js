@@ -1,3 +1,4 @@
+import { answerPad } from './answer-pad.js';
 import { saveHistory } from './history.js';
 import { clearLabel, clearProblem, openProblem } from './progress.js';
 import { celebrateCorrect } from '../lessons/average/celebrate.js';
@@ -79,13 +80,14 @@ export function numberAnswer(host,ui,label,expected,feedback,hooks,{decimal=fals
   l.append(input);
   const submit=e('button','btn primary','答えをたしかめる'); submit.type='submit';
   const msg=e('p','feedback');msg.setAttribute('role','status');
-  form.append(l,submit,msg);host.append(form);
+  const pad=answerPad(e,[[input,label]],{decimal});
+  form.append(l,pad,submit,msg);host.append(form);
   form.addEventListener('submit',ev=>{
     ev.preventDefault();
     const n=(decimal?readDecimal:readWhole)(input.value);
     if(n===null){msg.textContent='数字を入れてね。';return;}
     if(n!==expected){msg.textContent=feedback;hooks.wrong();return;}
     msg.classList.add('correct');msg.textContent='ぴったり！ '+expected;
-    input.readOnly=true;submit.disabled=true;hooks.done();
+    input.readOnly=true;pad.hidden=true;submit.disabled=true;hooks.done();
   });
 }

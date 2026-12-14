@@ -30,12 +30,13 @@ function balance(host,p,ui,hooks,learn=false){
       const correct=taking?'両方から '+loose+'こ取る':'両方を '+boxes+'つに分ける';
       const wrong=taking?'左だけから '+loose+'こ取る':'左だけを '+boxes+'つに分ける';
       const correctButton=action(correct,()=>{
-        msg.textContent=taking?'両方から同じ数を取ったから、つり合ったまま。':'両方を同じ数で分けたから、箱1つの数が見えたよ。';
+        msg.textContent=taking?'両方から同じ数を取ったから、つり合ったまま。次は両方を '+boxes+'組に分けて、1箱分を見よう。':'両方を同じ数で分けたから、箱1つの数が見えたよ。';
         phase=taking?1:2;draw(true);
       },'btn');
+      if(!focus)msg.textContent=taking?'まず、箱に入っていないおもりに注目。箱の数はまだ変えないよ。':'箱が '+boxes+'こ。同じ大きさの組に分けて、1箱分を取り出そう。';
       const wrongButton=action(wrong,()=>{
         hooks.wrong();preview=true;renderScale();reset.hidden=false;
-        msg.textContent='片方だけではつり合わないよ。右が重くなって下がったね。';
+        msg.textContent=taking?'左だけ取ると、右が重くなるよ。右からも同じ数を取るとどうなる？':'左だけ1組にすると、右は全部のまま。右のおもりも箱と同じ数の組に分けよう。';
       });
       reset=action('もとにもどす',()=>{
         preview=false;renderScale();reset.hidden=true;
@@ -62,7 +63,7 @@ function balance(host,p,ui,hooks,learn=false){
 export const inverse={id:'balance',title:'□を使った式・逆算',icon:'⚖',description:'てんびんを動かして、箱の中の数を見つけよう。',goal:'左右に同じことをすると、つり合いはどうなる？',problems:equations,
   mount(root,mode,ui){
     if(mode==='practice'){showPractice(root,this,ui,(h,p,k)=>balance(h,p,ui,k));return;}
-    root.append(ui.titleBlock('いっしょに解く',this.title,'左右をそろえながら、箱1つだけにしよう。'));
+    root.append(ui.titleBlock('いっしょに解く',this.title,'□は同じ数が入った箱。まず箱の外のおもりを取り、次に箱1つ分にする。どちらの操作も左右に同じことをするよ。'));
     const panel=ui.element('section','panel');root.append(panel);
     balance(panel,example,ui,{wrong(){},done(){}},true);
   }

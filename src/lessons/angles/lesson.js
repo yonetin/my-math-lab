@@ -58,9 +58,12 @@ function practice(host,p,ui,hooks){
   host.append(e('h2','',p.question));
   const picture=e('div');picture.append(questionDiagram(p));host.append(picture);
   const note=e('p','feedback');note.setAttribute('role','status');
-  const hint=action('ヒントを見る',()=>{picture.replaceChildren(questionDiagram(p,true));note.textContent=p.hint;},'btn quiet');
-  host.append(hint,note);
+  const guide=(p.type==='regular'||p.type==='regular-sum')?
+    '点線の本数ではなく、できた三角形を数えよう。'+(p.type==='regular'?'全部の角の和が出たら、「1つ分」なので頂点の数で割るよ。':'聞かれているのは全部の角の和。三角形1つ分の180°を、できた数だけ足そう。'):
+    p.type==='exterior'?'外の角を三角形の中の角と混ぜないでね。'+p.hint:p.hint;
+  const hint=action('ヒントを見る',()=>{picture.replaceChildren(questionDiagram(p,true));note.textContent=guide;note.scrollIntoView({block:'nearest'});},'btn quiet');
   numberAnswer(host,ui,'答え（度）',answer(p),'角の合計と、どの角が分かっているかを整理してみよう。', {wrong:hooks.wrong,done(){host.append(e('p','formula',explanation(p)));hooks.done();}});
+  host.append(hint,note);
 }
 export const angles={id:'angles',title:'図形の角度・内角の和',icon:'∠',description:'角を集めて、三角形や多角形の角度を求めよう。',goal:'角を寄せたり線で分けたりして、分からない角度を見つけよう。',problems,
   mount(root,mode,ui){
@@ -78,7 +81,7 @@ export const angles={id:'angles',title:'図形の角度・内角の和',icon:'�
       }else{
         h.replaceChildren(meter(2,2),e('h2','','五角形を三角形に分けよう'),e('p','','上の角から、となり合わない角へ線を引こう。'), regular(5,fan));
         if(fan<2)h.append(action('対角線を1本引く',()=>{fan++;draw(true);},'btn primary'));
-        else h.append(e('p','formula','三角形3つ分：180 × 3 = '+angleSum(5)+'°'),e('p','','どの頂点からも、となり2つと自分以外に線を引ける。多角形は「辺の数 − 2」個の三角形になるよ。'),
+        else h.append(e('p','formula','三角形3つ分：180 × 3 = '+angleSum(5)+'°'),e('p','','点線は2本、できた三角形は3つ。数えるのは線ではなく三角形。正五角形の角1つ分なら、全体の和を5で割るよ。'),
           link('じぶんで挑戦する →','#angles/practice','btn primary'));
       }
       if(focus)h.querySelector('button,a')?.focus();

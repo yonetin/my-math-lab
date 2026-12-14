@@ -1,5 +1,6 @@
 import { example, exercises, state, step, grade } from './model.js';
 
+import { answerPad } from '../../app/answer-pad.js';
 import { practiceRun } from '../../app/practice.js';
 import { clearLabel } from '../../app/progress.js';
 import { celebrateCorrect } from '../average/celebrate.js';
@@ -73,7 +74,7 @@ function learn(root, ui) {
         (remaining ? 'あと' + remaining + '本' : '目標の' + p.feet + '本！');
     }
     explanation.textContent = [
-      '', 'まず、池にいる8ひきがぜんぶつるだったら、と考えてみよう。',
+      '', 'どちらが何びきかはまだ分からない。まず「8ひきともつる」と仮に置いて、足の数だけを比べよう。',
       'つるの足は2本。8 × 2 = 16本。22本にするには、あと6本いるね。',
       'つるを1ぴき、同じ場所でかめにかえよう。動物の数はそのまま、足だけが2本増えるよ。',
       '何回かえたかを、今度は式でたしかめよう。'
@@ -87,7 +88,7 @@ function learn(root, ui) {
     finish.hidden = phase !== 4;
     if (phase === 4) {
       const h = e('h2','','つる5ひき、かめ3びき！'); h.tabIndex = -1;
-      finish.replaceChildren(h,e('p','','足りない6本を、1回に2本ずつ増やしたね。だから、かめは 6 ÷ 2 = 3びき。'),
+      finish.replaceChildren(h,e('p','','かめを足すのではなく、つると入れ替えたよ。1回につき足は 4 − 2 = 2本増える。6本足りなかったから、6 ÷ 2 = 3回。入れ替えた3びきがかめだよ。'),
         e('p','formula','5 + 3 = 8ひき ／ 5 × 2 + 3 × 4 = 22本'),
         link('じぶんで挑戦する →','#tsurukame/practice','btn'));
     }
@@ -130,13 +131,14 @@ function practice(root, ui) {
     const [cw,ci] = field('つるは 何びき？','cranes'), [tw,ti] = field('かめは 何びき？','turtles');
     const answer = e('button','btn primary','答えをたしかめる'); answer.type = 'submit';
     const inputs = e('div','inputs'); inputs.append(cw,tw);
-    form.append(inputs,answer); slot.append(form);
+    const pad=answerPad(e,[[ci,'つる'],[ti,'かめ']]);
+    form.append(inputs,pad,answer); slot.append(form);
     const feedback = e('p','feedback'); feedback.setAttribute('role','status');
     const hintText = e('ol','hints'); hintText.id='hints'; hintText.setAttribute('aria-live','polite');
         const problemHints = p.mode==='extra'
-      ? ['もしぜんぶつるなら、足は何本？','つる1ぴきをかめにかえると、足は2本増える。','多い足の数を2で割ると、かめの数になるよ。']
+      ? ['もしぜんぶつるなら、足は何本？','つる1ぴきをかめにかえると、足は2本増える。','2で割るのは全部の足ではなく、ぜんぶつるの場合と比べて増えた足の本数だよ。']
       : p.mode==='less'
-        ? ['もしぜんぶかめなら、足は何本？','かめ1ぴきをつるにかえると、足は2本減る。','少ない足の数を2で割ると、つるの数になるよ。']
+        ? ['もしぜんぶかめなら、足は何本？','かめ1ぴきをつるにかえると、足は2本減る。','2で割るのは全部の足ではなく、ぜんぶかめの場合と比べて減った足の本数だよ。']
         : hints;
     const more = action('ヒントを見る',() => {
       hintText.append(e('li','',problemHints[hintText.children.length]));
@@ -164,7 +166,7 @@ function practice(root, ui) {
         const victory=e('div','tsurukame-victory');
         slot.insertBefore(victory,next);
         celebrateCorrect(victory,e);
-        ci.readOnly=true; ti.readOnly=true; answer.disabled=true;
+        ci.readOnly=true; ti.readOnly=true; pad.hidden=true; answer.disabled=true;
         next.hidden=false; more.hidden=true; next.focus(); return;
       }
       wrong=true;

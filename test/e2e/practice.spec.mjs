@@ -23,6 +23,33 @@ const field = (page, name) => page.getByRole('textbox', { name, exact: true });
 const counter = (page, n, total) => page.getByText('問題 ' + n + ' / ' + total, { exact: true });
 const submit = page => button(page, '答えをたしかめる').tap();
 
+test('つまずき別ヒント：答えを入力する前に手順を示す', async({page})=>{
+  const cases=[
+    ['order',5,'ヒント',/一番内側/],
+    ['geometry',1,'ヒントを見る',/底辺（またはその延長）と直角/],
+    ['angles',5,'ヒントを見る',/点線の本数ではなく/],
+    ['average',21,'ヒントを見る',/人数が違うときは合わない/],
+  ];
+  for(const [id,n,caption,cue] of cases){
+    await page.goto('#'+id+'/practice/'+n);
+    const hint=button(page,caption);
+    if(id!=='order'){
+      const confirm=button(page,'答えをたしかめる');
+      expect((await hint.boundingBox()).y).toBeGreaterThan((await confirm.boundingBox()).y);
+    }
+    await hint.tap();
+    await expect(page.locator('.practice-body')).toContainText(cue);
+    await expect(counter(page,n,25)).toBeVisible();
+  }
+  await page.goto('#balance/practice/1');
+  await expect(page.locator('.practice-body')).toContainText('箱に入っていないおもりに注目');
+  await button(page,'左だけから 4こ取る').tap();
+  await expect(page.locator('.practice-body')).toContainText('右からも同じ数');
+  await expect(counter(page,1,25)).toBeVisible();
+  await page.goto('#tsurukame/learn');
+  await expect(page.locator('main')).toContainText('足の数だけを比べよう');
+});
+
 async function enter(input, value) {
   await input.tap();
   await input.fill('');
@@ -75,8 +102,11 @@ async function solveOrder(page, p, stays) {
   const expression = page.locator('.math-expression');
   const initial = await expression.innerText();
   await button(page, p.wrong).tap();
-  await expect(page.locator('.practice-body > div .feedback').first()).toContainText(/かけ算・わり算が先|かっこの中/);
+  await expect(page.locator('.practice-body > div .feedback').first()).toContainText(/かけ算・わり算が先|かっこの中|たし算・ひき算だけなら、左から/);
   await expect(expression).toHaveText(initial);
+  await button(page,'ヒント').tap();
+  await expect(page.locator('.math-expression')).toHaveText(initial);
+  await expect(page.locator('.practice-body > div .feedback').first()).not.toContainText('次は「');
   await stays();
   for (const [index, step] of p.steps.entries()) {
     if (typeof step === 'string') {
@@ -384,4 +414,47 @@ test('メダル棚：旧形式の完走履歴を残し、1年版のキーは読�
   await expect.poll(()=>p.locator('.medal-hero img').evaluate(i=>i.naturalWidth)).toBeGreaterThan(0);
   expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
   expect(await p.evaluate(()=>JSON.parse(localStorage.getItem('my-math-lab.practice.v1')))).toEqual(old);
+});
+
+test('数字キーで小数を訂正して次問へ進める', async({page})=>{
+  await page.setViewportSize({width:320,height:667});
+  await page.goto('#average/practice/10');
+  const pad=page.getByRole('group',{name:'数字キー'});
+  const key=n=>pad.getByRole('button',{name:n,exact:true});
+  const input=field(page,'答え（ページ）');
+  await expect(input).toHaveAttribute('inputmode','none');
+  const one=await key('1').boundingBox(), erase=await key('1文字けす').boundingBox();
+  expect(erase.y).toBeCloseTo(one.y,0);
+  expect(one.height).toBeGreaterThanOrEqual(44);
+  expect(one.width).toBeGreaterThanOrEqual(44);
+  expect((await pad.boundingBox()).height).toBeLessThan(150);
+  await key('6').tap();await key('小数点').tap();await key('小数点').tap();await key('4').tap();
+  await expect(input).toHaveValue('6.4');
+  await submit(page);
+  await expect(counter(page,10,25)).toBeVisible();
+  await key('1文字けす').tap();await key('5').tap();
+  await expect(input).toHaveValue('6.5');
+  await submit(page);
+  await expect(pad).toBeHidden();
+  await button(page,'次の問題へ →').tap();
+  await expect(counter(page,11,25)).toBeVisible();
+  await expect(field(page,'答え（まい）')).toHaveValue('');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('鶴亀算の数字キーは2つの欄の入力先を切り替えられる', async({page})=>{
+  await page.goto('#tsurukame/practice/1');
+  const pad=page.getByRole('group',{name:'数字キー'});
+  const key=n=>pad.getByRole('button',{name:n,exact:true});
+  const crane=field(page,'つるは 何びき？'),turtle=field(page,'かめは 何びき？');
+  await expect(pad).toContainText('入力先：つる');
+  await expect(key('小数点')).toHaveCount(0);
+  await key('4').tap();
+  await turtle.tap();
+  await expect(pad).toContainText('入力先：かめ');
+  await key('2').tap();
+  await expect(crane).toHaveValue('4');await expect(turtle).toHaveValue('2');
+  await submit(page);
+  await expect(pad).toBeHidden();
+  await expect(page.getByRole('status')).toContainText('両方ぴったり');
 });
